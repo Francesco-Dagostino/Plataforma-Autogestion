@@ -1,334 +1,252 @@
-# 🏢 Plataforma de Autogestión de Horas y Gestión de Nómina - Backend API
-
-Backend REST desarrollado como Trabajo Práctico Integrador (TPI) para Programación 4. La plataforma permite administrar empresas, usuarios, jornadas laborales, aprobaciones y liquidaciones mensuales de haberes para organizaciones con múltiples perfiles de acceso.
-
-La API se encuentra desplegada en Azure App Service y utiliza una base de datos relacional Azure SQL Database mediante Entity Framework Core con enfoque Code First.
-
----
-
-## 👥 Integrantes
-
-- 👨‍💻 Danilo Mercado
-- 👨‍💻 Francesco D'agostino
-- 👨‍💻 Facundo Nieva
-
----
-
-## 🌐 Despliegue
-
-La API se encuentra desplegada en Azure App Service para la instancia de evaluación docente.
+# Plataforma de Autogestión de Horas y Nómina — Backend API
+
+API REST del Trabajo Práctico Integrador (TPI) de Programación 4. Permite a empresas gestionar la carga de **jornadas laborales**, su **aprobación** y la **liquidación mensual de haberes**, con recibos en PDF y archivo TXT para lote bancario. Es multi-empresa: cada usuario solo ve los datos de su empresa.
+
+## Integrantes
+
+- Danilo Mercado
+- Francesco D'agostino
+- Facundo Nieva
+
+## Demo y despliegue
 
-- Dominio público: informado en la entrega del CVG.
-- Documentación Swagger: disponible en /swagger.
+- **Frontend:** https://plataforma-autogestion-web.vercel.app/login
+- **Repo del frontend:** `Plataforma-Autogestion-Web`
+- **API:** Render. Swagger solo se habilita en Development (local), en `/swagger`.
+- **Health check:** `GET /health` → `{"status":"ok"}`
 
----
+> El plan gratuito de Render duerme el servicio por inactividad: la primera petición puede tardar unos segundos.
 
-## 🧱 Arquitectura
-
-El proyecto está organizado bajo el patrón Clean Architecture, separando responsabilidades por capas y utilizando inyección de dependencias para desacoplar controladores, servicios, repositorios y persistencia.
-
-### 📦 Capas
-
-- 🧩 PlataformaAutogestion.Domain: entidades del negocio, enumeraciones, excepciones e interfaces de repositorios/servicios de dominio.
-- ⚙️ PlataformaAutogestion.Application: lógica de negocio, servicios de aplicación, DTOs, requests y responses.
-- 🗄️ PlataformaAutogestion.Infrastructure: implementación de persistencia con Entity Framework Core, repositorios, migraciones, ApplicationDbContext y servicios externos.
-- 🌐 PlataformaAutogestion.Api: Web API, controladores, configuración de autenticación JWT, Swagger, middleware de errores e inyección de dependencias.
-
----
-
-## 🛠️ Stack Tecnológico
-
-- 💻 Lenguaje: C#
-- 🌐 Framework: ASP.NET Core Web API
-- ⚙️ Runtime: .NET 10
-- 🧬 ORM: Entity Framework Core
-- 🗄️ Base de datos: Azure SQL Database / SQL Server
-- 🔐 Autenticación: JWT Bearer con roles y claims
-- 📘 Documentación y pruebas: Swagger / OpenAPI
-- 🚀 CI/CD: GitHub Actions
-- ☁️ Cloud: Azure App Service + Azure SQL Database
-
----
-
-## ✨ Funcionalidades Principales
-
-- 🏢 Gestión de empresas por usuario SuperAdmin.
-- 👥 Gestión de usuarios por empresa.
-- 🔐 Autenticación mediante JWT.
-- 📲 Verificación en dos pasos (MFA con TOTP) obligatoria para el SuperAdmin.
-- 🛡️ Autorización por roles:
-  - SuperAdmin
-  - Admin
-  - Empleado
-- ⏱️ Carga de jornadas laborales y edición mientras estén pendientes.
-- 💵 Estimación del sueldo del mes para el Empleado.
-- 👥 Alta, edición y baja de empleados por parte del Admin.
-- ✅ Aprobación y rechazo de jornadas, con motivo de rechazo obligatorio.
-- 🕘 Historial de jornadas aprobadas y rechazadas para el Admin.
-- 🏭 Edición de los datos de la empresa, del valor por hora y del tope de horas diarias por parte de su Admin.
-- 💵 Las horas trabajadas en fin de semana o feriado se pagan con el valor hora de feriado que define cada empresa (por defecto, el doble del valor hora normal). Lo usan la liquidación, la estimación del empleado y las estadísticas.
-- 🔀 El historial de jornadas se puede ordenar por estado (pendientes, aprobadas o rechazadas primero).
-- 📑 Historial de jornadas paginado (10 por página) para el Empleado y para el Admin.
-- 🌗 Tema claro y oscuro, a elección de cada persona (por defecto sigue al sistema).
-- 🧾 Historial de valores hora: cada cambio del valor normal o del valor de feriados queda registrado con fecha, valor anterior y usuario.
-- ⛔ Tope de horas diarias por empresa: una jornada que lo supera se rechaza al cargarla o editarla.
-- 🔔 Avisos internos para el Admin cuando un empleado carga o modifica una jornada (dentro del sistema, sin correo).
-- 📊 Estadísticas mensuales para el Admin: horas aprobadas, pendientes y rechazadas, costo estimado y rendimiento por empleado.
-- 🧑‍💼 Alta del Admin de cada empresa por parte del SuperAdmin.
-- 🧮 Simulación de liquidaciones.
-- 💰 Cierre mensual de liquidaciones.
-- 🗑️ Anulación de liquidaciones cerradas.
-- 📄 Consulta de detalles de liquidación.
-- 📑 Generación de reportes:
-  - Recibos PDF.
-  - Archivo TXT para lote bancario.
-- 🌎 Consumo de API externa de feriados mediante HttpClientFactory.
-
----
-
-## 📌 Reglas de Negocio
-
-- 🏢 Cada usuario pertenece a una empresa, excepto el SuperAdmin.
-- 🧑‍💼 Los usuarios Admin gestionan información de su propia empresa.
-- ⏱️ Solo el Empleado carga horas; el Admin no carga horas propias, solo aprueba o rechaza las de sus empleados.
-- 🚫 No se puede registrar más de una jornada por día (salvo que la anterior haya sido rechazada).
-- ⏳ Las jornadas cargadas quedan en estado pendiente hasta ser aprobadas o rechazadas.
-- ✏️ El Empleado solo puede editar sus jornadas mientras estén en estado Pendiente.
-- 📝 Al rechazar una jornada es obligatorio indicar el motivo (de 3 a 250 caracteres).
-- 💲 El valor por hora de la empresa lo define su Admin; el SuperAdmin no lo modifica.
-- 🪪 El nombre de usuario y el correo son únicos en todo el sistema.
-- 🔒 No se puede eliminar una empresa que tenga datos asociados.
-- 🗃️ Un empleado con jornadas o liquidaciones no se borra: se lo da de baja (baja lógica). Deja de aparecer, no puede iniciar sesión y su historial se conserva para que las liquidaciones cerradas sigan cuadrando.
-- ✅ Solo las jornadas aprobadas participan en el cierre mensual.
-- 📅 Una empresa no puede tener más de una liquidación cerrada para el mismo mes y año.
-- 🔁 Para rehacer una liquidación mensual, primero debe anularse la liquidación existente.
-- 🔎 Las consultas están filtradas por empresa mediante filtros globales en ApplicationDbContext.
-
----
-
-## 🔐 Seguridad
-
-La API utiliza autenticación JWT Bearer. El token incluye claims de identificación, rol e IdCompany, permitiendo controlar el acceso a los endpoints protegidos.
-
-El secret utilizado para firmar los tokens JWT se configura mediante variables de entorno en Azure App Service.
-
-### 📲 MFA del SuperAdmin (TOTP)
-
-El SuperAdmin no recibe el JWT definitivo solo con usuario y contraseña. El login responde con un token temporal (5 minutos, sin rol y con otra audiencia, por lo que la API de negocio lo rechaza) que solo sirve en los endpoints `/api/Auth/mfa/*`:
-
-1. Primer ingreso: `POST /api/Auth/mfa/setup` devuelve la URI `otpauth://` para el QR (Google Authenticator, Microsoft Authenticator, etc.). El MFA queda activo al confirmar el primer código en `mfa/verify`.
-2. Ingresos siguientes: `POST /api/Auth/mfa/verify` con el código de 6 dígitos entrega el JWT real.
-
-Medidas adicionales: 5 códigos incorrectos bloquean los intentos del usuario por 5 minutos, y el secreto TOTP se guarda cifrado en la base (AES-256-GCM) con la clave `Mfa__EncryptionKey`. Admin y Empleado no usan MFA.
-
-### 🔑 Variables principales
-
-- AutenticacionService__SecretForKey
-- AutenticacionService__Issuer
-- AutenticacionService__Audience
-- Mfa__EncryptionKey (32 bytes en Base64, por ejemplo `openssl rand -base64 32`)
-
-### 🌎 Configuración de API externa de feriados
-
-- HolidayApi__BaseUrl
-- HolidayApi__TimeoutSeconds
-
-### 📌 Ejemplo
-
-- HolidayApi__BaseUrl=https://api.argentinadatos.com/v1/feriados/
-- HolidayApi__TimeoutSeconds=10
-
----
-
-## 🚀 CI/CD
-
-El repositorio cuenta con una pipeline de GitHub Actions que se ejecuta ante cada push a main.
-
-La pipeline realiza:
-
-1. 📥 Checkout del repositorio.
-2. ⚙️ Instalación/configuración de .NET.
-3. 🧪 Build de la solución en modo Release.
-4. 📦 Publicación del proyecto Web API.
-5. 🗂️ Generación de artefacto.
-6. 🔐 Login en Azure.
-7. 🚀 Deploy automático a Azure App Service.
-
-Workflow:
-
-- .github/workflows/main_plataforma-autogestion-tpi.yml
-
----
-
-## 🗄️ Persistencia
-
-La persistencia se implementa con Entity Framework Core utilizando el enfoque Code First.
-
-Incluye:
-
-- ApplicationDbContext
-- DbSets para entidades principales
-- Configuración de relaciones
-- Filtros globales por empresa
-- Migraciones de EF Core
-- Snapshot del modelo
-
-### 📌 Entidades principales
-
-- Company
-- User
-- Workday
-- Liquidation
-- DetailLiquidation
-
----
-
-## 🧭 Endpoints Principales
-
-### 🔐 Autenticación
-
-POST /api/Auth/login
-
-POST /api/Auth/mfa/setup (token temporal de configuración, SuperAdmin)
-
-POST /api/Auth/mfa/verify (token temporal, SuperAdmin)
-
-### 🔔 Avisos del Admin
-
-GET /api/Notification (últimos avisos y cantidad sin leer)
-
-PUT /api/Notification/{id}/leer
-
-PUT /api/Notification/leer-todas
-
-Los avisos se generan al cargar o modificar una jornada y se marcan como leídos solos cuando el Admin la aprueba o rechaza. Se muestran en la campana del panel, que consulta cada 30 segundos.
-
-### 📊 Estadísticas
-
-GET /api/estadisticas?month=10&year=2026 (Admin; sin parámetros usa el mes actual)
-
-Devuelve totales del mes, costo estimado (horas aprobadas por el valor hora actual), tasa de aprobación, el detalle por empleado y la serie diaria de horas.
-
-### 🏢 Empresas
-
-GET /api/Company
-
-POST /api/Company
-
-GET /api/Company/{id}
-
-PUT /api/Company/{id}
-
-DELETE /api/Company/{id}
-
-GET /api/Company/mi-empresa (Admin)
-
-PUT /api/Company/valor-hora-feriado (Admin; sin valor vuelve al doble del valor hora)
-
-GET /api/Company/historial-valores (Admin; cambios de valor hora, del más nuevo al más viejo)
-
-GET /api/Company/tope-horas (Admin, Empleado)
-
-PUT /api/Company/tope-horas (Admin)
-
-PUT /api/Company/mi-empresa (Admin)
-
-PUT /api/Company/valor-hora (Admin)
-
-### 👥 Usuarios
-
-GET /api/User/Mi Empresa
-
-GET /api/User/company/{companyId}
-
-GET /api/User/me
-
-PUT /api/User/me
-
-POST /api/User
-
-PUT /api/User/empleado/{id} (Admin)
-
-DELETE /api/User/{id}
-
-### ⏱️ Jornadas
-
-GET /api/Workday/mis-horas
-
-GET /api/Workday/PendientesDeAprobacion
-
-POST /api/Workday/cargar
-
-PUT /api/Workday/aprobar/{id}
-
-PUT /api/Workday/{id} (Empleado, jornada pendiente)
-
-PUT /api/Workday/rechazar/{id} (body: { "motivoRechazo": "..." })
-
-GET /api/Workday/Historial (Admin)
-
-### 💰 Liquidaciones
-
-GET /api/Liquidation/empleado/{userId}/simular
-
-POST /api/Liquidation/simular
-
-POST /api/Liquidation/cerrar-mes
-
-GET /api/Liquidation/cierre-mes
-
-DELETE /api/Liquidation/{id}
-
-### 📑 Reportes
-
-GET /api/reports/recibos/{id}
-
-GET /api/reports/banco/{id}
-
-### 🌎 Feriados
-
-GET /api/Holidays/{year}
-
-GET /api/Holidays/check?date=yyyy-MM-dd
-
----
-
-## 🧪 Ejecución Local
-
-1. Clonar el repositorio.
-
+```
+Vercel (React)  ──►  Render (API .NET 10, Docker)  ──►  Supabase (PostgreSQL)
+                          │
+                          ├─► API de feriados (argentinadatos.com)
+                          └─► Brevo (envío de mails por HTTPS)
+```
+
+| Pieza | Servicio |
+|---|---|
+| Frontend | Vercel |
+| API | Render (Web Service con `Dockerfile`) |
+| Base de datos | Supabase (PostgreSQL) |
+| Correo | Brevo por HTTPS. Sin `ApiKey` usa SMTP; sin credenciales simula el envío |
+| CI | GitHub Actions: build en Release en cada push o PR a `main` |
+
+Detalle del deploy en [`deploy/RENDER.md`](deploy/RENDER.md). Las migraciones **no** se aplican al arrancar: se corren aparte (`deploy/supabase-migrations.sql` o `dotnet ef database update`).
+
+## Arquitectura (Clean Architecture)
+
+| Proyecto | Responsabilidad |
+|---|---|
+| `PlataformaAutogestion.Domain` | Entidades, enums, excepciones, interfaces de repositorios |
+| `PlataformaAutogestion.Application` | Servicios de negocio, DTOs, requests y responses |
+| `PlataformaAutogestion.Infrastructure` | `ApplicationDbContext`, repositorios, migraciones, Auth, Email, Feriados |
+| `PlataformaAutogestion.Api` | Controllers, `Program.cs`, middleware de excepciones |
+
+Flujo: `Controller → IService → Service → Repository` (repositorio genérico `BaseRepository<T>`), con inyección de dependencias en `Program.cs`.
+
+## Stack
+
+- C# · ASP.NET Core Web API · .NET 10
+- Entity Framework Core (Code First) + Npgsql → **PostgreSQL**
+- JWT Bearer con roles y claims; MFA (TOTP) para el SuperAdmin
+- QuestPDF (recibos PDF)
+- Swagger / OpenAPI
+- `HttpClientFactory` (feriados y correo)
+
+## Entidades
+
+`Company`, `User`, `Workday`, `Liquidation`, `DetailLiquidation`, `Notification`, `RateHistory`, `PasswordResetToken`.
+
+## Roles
+
+| Rol | Qué hace |
+|---|---|
+| **SuperAdmin** | Gestiona empresas, da de alta al Admin de cada empresa y crea usuarios. No pertenece a ninguna empresa. Login con MFA obligatorio. |
+| **Admin** | Gestiona su empresa y empleados, aprueba o rechaza jornadas, define valor hora y tope de horas, simula y cierra liquidaciones, descarga reportes, ve estadísticas y avisos. |
+| **Empleado** | Carga y edita sus jornadas, estima su sueldo del mes, ve sus liquidaciones y descarga su recibo. |
+
+## Funcionalidades
+
+- Gestión de empresas por el SuperAdmin y de empleados por el Admin (alta, edición y baja).
+- Autenticación JWT con roles; **MFA (TOTP)** obligatorio para el SuperAdmin; recuperación de contraseña por mail.
+- Carga de jornadas, edición mientras estén pendientes, y estimación del sueldo del mes para el Empleado.
+- Aprobación y rechazo de jornadas (el rechazo exige motivo), con historial para el Admin.
+- Edición de datos de la empresa, valor hora, valor hora de feriado y tope de horas diarias por su Admin.
+- Las horas de fin de semana o feriado se pagan con el **valor hora de feriado** de la empresa (por defecto, el doble del normal). Lo usan la liquidación, la estimación del empleado y las estadísticas.
+- Historial de valores hora: cada cambio queda registrado con fecha, valor anterior y usuario.
+- Avisos internos para el Admin cuando un empleado carga o modifica una jornada (dentro del sistema, sin correo).
+- Estadísticas mensuales para el Admin: horas aprobadas, pendientes y rechazadas, costo estimado y rendimiento por empleado.
+- Simulación y cierre mensual de liquidaciones, y anulación de liquidaciones cerradas.
+- Reportes: recibos PDF y TXT para lote bancario.
+- Consumo de la API externa de feriados con `HttpClientFactory`.
+- Historial de jornadas paginado y ordenable por estado; tema claro/oscuro en el frontend.
+
+## Reglas de negocio
+
+- Todo usuario pertenece a una empresa, excepto el SuperAdmin. Los Admin gestionan solo su empresa.
+- Solo el Empleado carga horas; el Admin únicamente aprueba o rechaza las de sus empleados.
+- No se puede registrar más de una jornada por día (salvo que la anterior haya sido rechazada).
+- Las jornadas nacen `Pendiente`. El Empleado solo puede editarlas mientras estén pendientes. Aprobadas o rechazadas ya no cambian.
+- Al rechazar es obligatorio indicar el motivo (3 a 250 caracteres).
+- Una jornada que supera el tope diario de la empresa se rechaza al cargarla o editarla.
+- El valor por hora lo define el Admin de la empresa; el SuperAdmin no lo modifica.
+- El nombre de usuario y el correo son únicos en todo el sistema.
+- No se puede eliminar una empresa que tenga datos asociados.
+- Un empleado con jornadas o liquidaciones no se borra: se lo da de baja (baja lógica). Deja de aparecer, no puede iniciar sesión y su historial se conserva para que las liquidaciones cerradas sigan cuadrando.
+- Solo las jornadas aprobadas participan en el cierre mensual.
+- Una empresa no puede tener más de una liquidación cerrada por mes y año. Para rehacerla hay que anularla.
+- Las consultas se filtran por empresa con filtros globales de EF Core, según el `IdCompany` del token.
+
+## Seguridad
+
+JWT Bearer. El token incluye claims de identificación, rol e `IdCompany`.
+
+### MFA del SuperAdmin (TOTP)
+
+El SuperAdmin no recibe el JWT definitivo solo con usuario y contraseña. El login responde con un token temporal (5 minutos, sin rol y con otra audiencia, por lo que la API de negocio lo rechaza) que solo sirve en `/api/Auth/mfa/*`:
+
+1. **Primer ingreso:** `POST /api/Auth/mfa/setup` devuelve la URI `otpauth://` para el QR (Google Authenticator, Microsoft Authenticator, etc.). El MFA queda activo al confirmar el primer código en `mfa/verify`.
+2. **Ingresos siguientes:** `POST /api/Auth/mfa/verify` con el código de 6 dígitos entrega el JWT real.
+
+Cinco códigos incorrectos bloquean los intentos del usuario por 5 minutos. El secreto TOTP se guarda cifrado (AES-256-GCM) con la clave `Mfa__EncryptionKey`. Admin y Empleado no usan MFA.
+
+## Endpoints
+
+Entre paréntesis, el rol que puede usarlo. Sin rol: cualquier usuario autenticado, o público si se aclara.
+
+### Auth (`/api/Auth`)
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/login` | Login (público) |
+| POST | `/mfa/setup` | Alta del MFA (token temporal, SuperAdmin) |
+| POST | `/mfa/verify` | Verifica el código MFA (token temporal, SuperAdmin) |
+| POST | `/forgot-password` | Pide el mail de recuperación (público) |
+| POST | `/reset-password` | Cambia la contraseña con el token (público) |
+
+### Empresas (`/api/Company`)
+| Método | Ruta | Rol |
+|---|---|---|
+| GET, POST | `/` | SuperAdmin |
+| GET, PUT, DELETE | `/{id}` | SuperAdmin |
+| PUT | `/{id}/estado`, `/{id}/acceso-historial` | SuperAdmin |
+| GET | `/{id}/historial`, `/{id}/resumen` | SuperAdmin |
+| GET, PUT | `/mi-empresa` | Admin |
+| GET | `/tope-horas` | Admin, Empleado |
+| PUT | `/tope-horas`, `/valor-hora`, `/valor-hora-feriado` | Admin (sin valor de feriado vuelve al doble del normal) |
+| GET | `/historial-valores` (del más nuevo al más viejo), `/consulta-historial` | Admin |
+
+### Usuarios (`/api/User`)
+| Método | Ruta | Rol |
+|---|---|---|
+| GET, PUT | `/me` | Autenticado |
+| GET | `/Mi Empresa` | Admin |
+| POST | `/` | SuperAdmin |
+| PUT | `/{id}` (cambia el rol) | SuperAdmin |
+| POST | `/CrearEmpleado` | Admin |
+| PUT | `/empleado/{id}` | Admin |
+| DELETE | `/{id}` | Admin, SuperAdmin |
+
+### Jornadas (`/api/Workday`)
+| Método | Ruta | Rol |
+|---|---|---|
+| GET | `/mis-horas` | Autenticado |
+| POST | `/cargar` | Empleado |
+| PUT | `/{id}` (solo jornada pendiente) | Empleado |
+| GET | `/PendientesDeAprobacion`, `/Historial` | Admin |
+| PUT | `/aprobar/{id}` | Admin |
+| PUT | `/rechazar/{id}` (body: `{ "motivoRechazo": "..." }`) | Admin |
+
+### Liquidaciones
+| Método | Ruta | Rol |
+|---|---|---|
+| POST | `/api/Liquidation/simular` | Admin |
+| POST | `/api/Liquidation/cerrar-mes` | Admin |
+| GET | `/api/Liquidation/cierre-mes` | Admin |
+| DELETE | `/api/Liquidation/{id}` (anula) | Admin |
+| GET | `/api/Liquidation/empleado/{userId}/simular` | Autenticado |
+| GET | `/api/DetailLiquidation/mis-liquidaciones` | Autenticado |
+| GET | `/api/DetailLiquidation/porLiquidacion/{id}` | Admin |
+
+### Reportes (`/api/reports`)
+| Método | Ruta | Rol |
+|---|---|---|
+| GET | `/recibos/{id}` (PDF) | Admin |
+| GET | `/banco/{id}` (TXT de lote bancario) | Admin |
+| GET | `/mi-recibo/{detailId}` (PDF) | Empleado |
+
+### Avisos y estadísticas
+| Método | Ruta | Rol |
+|---|---|---|
+| GET | `/api/Notification` (últimos avisos y cantidad sin leer) | Admin |
+| PUT | `/api/Notification/{id}/leer`, `/api/Notification/leer-todas` | Admin |
+| GET | `/api/estadisticas?month=10&year=2026` (sin parámetros usa el mes actual) | Admin |
+
+Los avisos se generan al cargar o modificar una jornada y se marcan como leídos solos cuando el Admin la aprueba o rechaza. El panel los consulta cada 30 segundos.
+
+### Feriados y salud
+| Método | Ruta | Rol |
+|---|---|---|
+| GET | `/api/Holidays/{year}`, `/api/Holidays/check?date=yyyy-MM-dd` | Público |
+| GET | `/health` | Público |
+
+## Configuración
+
+Copiá `PlataformaAutogestion.Api/appsettings.Example.json` a `appsettings.Development.json` (no se versiona) y completá los valores. En producción se cargan como variables de entorno de Render (`Seccion__Clave`).
+
+| Variable | Descripción |
+|---|---|
+| `ConnectionStrings__DefaultConnection` | Cadena Npgsql. En Supabase: *Session pooler* con `SSL Mode=Require` |
+| `AutenticacionService__SecretForKey` | Secreto JWT (mínimo 32 bytes) |
+| `AutenticacionService__Issuer` / `__Audience` | Emisor y audiencia del JWT |
+| `Mfa__EncryptionKey` | Clave AES de 32 bytes en Base64 (por ejemplo `openssl rand -base64 32`) |
+| `HolidayApi__BaseUrl` / `__TimeoutSeconds` | API de feriados. Ej.: `https://api.argentinadatos.com/v1/feriados/` y `10` |
+| `EmailService__ApiKey` | API key de Brevo (envío por HTTPS) |
+| `EmailService__SenderEmail` / `__SenderName` | Remitente de los mails |
+| `EmailService__SmtpHost` / `__SmtpPort` / `__SenderPassword` | Solo si se usa SMTP en vez de Brevo |
+| `FrontendUrl` | URL del frontend en Vercel, sin barra final (links de mail y CORS) |
+| `Cors__AllowedOrigins__0`, `__1`… | Orígenes extra permitidos |
+
+> No subas secretos a Git. En Render el SMTP (puertos 25, 465 y 587) está bloqueado en el plan Free: por eso se usa Brevo por HTTPS.
+
+## Ejecución local
+
+Requisitos: .NET 10 SDK y PostgreSQL.
+
+```bash
 git clone https://github.com/Francesco-Dagostino/Plataforma-Autogestion.git
+cd Plataforma-Autogestion
 
-2. Restaurar dependencias.
+# 1. Configurar appsettings.Development.json (ver Configuración)
+# 2. Aplicar migraciones
+dotnet ef database update --project PlataformaAutogestion.Infrastructure --startup-project PlataformaAutogestion.Api
 
-dotnet restore
-
-3. Configurar variables locales o appsettings.Development.json.
-
-4. Ejecutar la API.
-
+# 3. Levantar la API
 dotnet run --project PlataformaAutogestion.Api
+```
 
-5. Abrir Swagger.
+Swagger: `http://localhost:5201/swagger` o `https://localhost:7262/swagger`. El frontend local corre en `http://localhost:5173` y apunta a la API con `VITE_API_URL`.
 
-https://localhost:{puerto}/swagger
+### Docker
 
----
+```bash
+docker build -t plataforma-autogestion-api .
+docker run -p 10000:10000 --env-file .env plataforma-autogestion-api
+```
+La imagen escucha en `$PORT` (10000 por defecto) e incluye las fuentes que necesita QuestPDF en Linux.
 
-## ✅ Cumplimiento de Requerimientos del TPI
+## CI
 
-- [x] 🧱 Proyectos organizados con Clean Architecture.
-- [x] 🧩 Entidades de dominio declaradas.
-- [x] 🗄️ Repositorios definidos e implementados.
-- [x] ⚙️ Servicios definidos e implementados.
-- [x] 🔌 Inyección de dependencias configurada en Program.cs.
-- [x] 🧬 ApplicationDbContext configurado en infraestructura.
-- [x] 📦 Migraciones y snapshot de EF Core presentes.
-- [x] 🌐 Controladores definidos con servicios inyectados.
-- [x] 🔐 Authentication Controller funcional.
-- [x] 🛡️ Autenticación JWT funcional.
-- [x] 🗄️ Persistencia operativa en base de datos relacional con EF Core Code First.
-- [x] 🧰 Patrón Generic Repository implementado.
-- [x] 🚀 Pipeline CI/CD con GitHub Actions hacia Azure.
-- [x] 🌎 Consumo de servicio externo mediante HttpClientFactory.
-- [x] 🔑 Secret JWT configurado mediante variables de entorno en Azure.
+`.github/workflows/main_plataforma-autogestion-tpi.yml` compila la solución en Release con cada push o PR a `main`. El deploy a Render lo hace Render desde el repositorio.
+
+## Requerimientos del TPI
+
+- [x] Clean Architecture en proyectos separados
+- [x] Entidades, repositorios (genérico) y servicios con inyección de dependencias
+- [x] `ApplicationDbContext`, migraciones y snapshot de EF Core (Code First)
+- [x] Controllers con servicios inyectados
+- [x] Autenticación JWT con roles y `AuthController`
+- [x] Persistencia en base relacional (PostgreSQL)
+- [x] Consumo de servicio externo con `HttpClientFactory`
+- [x] Secretos por variables de entorno
+- [x] CI con GitHub Actions y deploy en la nube (Render + Vercel + Supabase)
