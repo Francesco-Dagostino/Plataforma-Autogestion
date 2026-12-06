@@ -57,6 +57,11 @@ namespace PlataformaAutogestion.Domain.Entities
         [Range(typeof(decimal), "0.5", "24", ErrorMessage = "El tope diario debe estar entre 0,5 y 24 horas.")]
         public decimal DailyHoursLimit { get; set; } = 12;
 
+        // Secreto TOTP del QR de fichaje, cifrado con MfaSecretProtector. Se genera la primera vez que se pide el QR
+        // y nunca sale de la API.
+        [MaxLength(200)]
+        public string? FichajeSecret { get; set; }
+
         public List<Liquidation> liquidations { get; set; } = new();
         public List<User> users { get; set; } = new();
         public List<Workday> workdays { get; set; } = new();

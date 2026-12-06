@@ -6,6 +6,7 @@ using PlataformaAutogestion.Domain.Enums;
 using PlataformaAutogestion.Domain.Exceptions;
 using PlataformaAutogestion.Domain.Interfaces;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Text;
 using static PlataformaAutogestion.Domain.Enums.QuestionState;
@@ -21,9 +22,26 @@ namespace PlataformaAutogestion.Application.Services
         private readonly ICargoRepository _cargoRepository;
         private readonly IHolidayService _holidayService;
         private readonly ILicenciaRepository _licenciaRepository;
+        private readonly IFichajeCodeService _fichajeCodes;
+        private readonly TimeProvider _time;
 
-        public WorkdayService(IWorkdayRepository workdayRepository, ICompanyRepository companyRepository, IUserRepository userRepository, INotificationService notificationService, ICargoRepository cargoRepository, IHolidayService holidayService, ILicenciaRepository licenciaRepository)
+        // Una jornada QR abierta más de este tiempo se considera olvidada: queda Incompleta y la próxima fichada abre otra.
+        public static readonly TimeSpan MaxJornadaAbierta = TimeSpan.FromHours(16);
+
+        // Una segunda fichada antes de este tiempo se toma como un doble escaneo y no cierra la jornada.
+        public static readonly TimeSpan MinJornada = TimeSpan.FromMinutes(5);
+
+        // Freno a quien prueba códigos al azar: 5 códigos inválidos seguidos bloquean el fichaje 5 minutos.
+        private const int FichajeMaxIntentos = 5;
+        private static readonly TimeSpan FichajeBloqueo = TimeSpan.FromMinutes(5);
+        private static readonly ConcurrentDictionary<int, (int Intentos, DateTime BloqueadoHasta)> _fichajeIntentos = new();
+
+        public static void ReiniciarIntentosFichaje() => _fichajeIntentos.Clear();
+
+        public WorkdayService(IWorkdayRepository workdayRepository, ICompanyRepository companyRepository, IUserRepository userRepository, INotificationService notificationService, ICargoRepository cargoRepository, IHolidayService holidayService, ILicenciaRepository licenciaRepository, IFichajeCodeService fichajeCodes, TimeProvider? time = null)
         {
+            _fichajeCodes = fichajeCodes;
+            _time = time ?? TimeProvider.System;
             _licenciaRepository = licenciaRepository;
             _workdayRepository = workdayRepository;
             _companyRepository = companyRepository;
@@ -91,6 +109,21 @@ namespace PlataformaAutogestion.Application.Services
             return workdays.Select(WorkdayDTO.FromEntity).ToList();
         }
 
+        public async Task<List<WorkdayDTO>> GetIncompleteByCompanyAsync(int companyId)
+        {
+            var workdays = await _workdayRepository.GetIncompleteByCompanyAsync(companyId);
+            return workdays.Select(WorkdayDTO.FromEntity).ToList();
+        }
+
+        // La carga manual es una solicitud de corrección: sin motivo no se acepta (el front también lo exige).
+        private static string NormalizarMotivo(string? motivo)
+        {
+            var limpio = motivo?.Trim() ?? string.Empty;
+            if (limpio.Length < 3 || limpio.Length > 250)
+                throw new OperationNotAllowedException("Indicá el motivo de la corrección (entre 3 y 250 caracteres): la carga manual es una solicitud que revisa tu administrador.");
+            return limpio;
+        }
+
         public async Task<WorkdayDTO> AddAsync(WorkdayCreateRequest request, int userId)
         {
             var user = await _userRepository.GetByIdAsync(userId)
@@ -102,6 +135,7 @@ namespace PlataformaAutogestion.Application.Services
             var company = await _companyRepository.GetByIdAsync(idCompany)
                 ?? throw new EntityNotFoundException("Company", idCompany);
 
+            var motivo = NormalizarMotivo(request.MotivoCorreccion);
             EnsureWithinDailyLimit(request.HoursWorked, company);
 
             await EnsureNoDuplicateDayAsync(userId, request.DateEntry);
@@ -119,7 +153,9 @@ namespace PlataformaAutogestion.Application.Services
                 IdUser = userId,
                 IdCompany = idCompany,
                 ValorHoraAplicado = valorHora,
-                EsFeriado = esFeriado
+                EsFeriado = esFeriado,
+                Origen = OrigenJornada.Manual,
+                MotivoCorreccion = motivo
             };
 
             await _workdayRepository.AddAsync(workday);
@@ -142,8 +178,16 @@ namespace PlataformaAutogestion.Application.Services
             if (workday.IdUser != userId)
                 throw new ForbiddenException();
 
+            if (workday.Estado == StatusDay.Incompleta)
+                throw new InvalidOperationException("La jornada está incompleta: completala con la hora de salida y el motivo en lugar de editarla.");
+
             if (workday.Estado != StatusDay.Pendiente)
                 throw new InvalidOperationException("Solo se pueden editar jornadas en estado Pendiente.");
+
+            if (workday.Origen == OrigenJornada.Qr)
+                throw new InvalidOperationException("Las jornadas fichadas con QR no se editan: si hay un error, pedile a tu administrador que la rechace y cargá una corrección.");
+
+            var motivo = NormalizarMotivo(request.MotivoCorreccion);
 
             var company = await _companyRepository.GetByIdAsync(workday.IdCompany)
                 ?? throw new EntityNotFoundException("Company", workday.IdCompany);
@@ -161,12 +205,188 @@ namespace PlataformaAutogestion.Application.Services
 
             workday.HoursWorked = request.HoursWorked;
             workday.DateEntry = request.DateEntry;
+            workday.MotivoCorreccion = motivo;
             workday.ValorHoraAplicado = valorHora;
             workday.EsFeriado = esFeriado;
 
             await _workdayRepository.UpdateAsync(workday);
 
             await TryNotifyAsync(workday, user.Name, edited: true);
+            return WorkdayDTO.FromEntity(workday);
+        }
+
+        // ------------------------------------------------------------------ Fichaje con QR
+
+        public async Task<FichajeResponseDTO> FicharAsync(FicharRequest request, int userId)
+        {
+            var user = await _userRepository.GetByIdAsync(userId)
+                ?? throw new EntityNotFoundException("User", userId);
+
+            var idCompany = user.IdCompany
+                ?? throw new OperationNotAllowedException("El usuario no tiene una empresa asociada, no puede fichar.");
+
+            if (request.IdCompany != idCompany)
+                throw new OperationNotAllowedException("Ese QR es de otra empresa: no podés fichar con él.");
+
+            var ahora = _time.GetUtcNow().UtcDateTime;
+
+            if (_fichajeIntentos.TryGetValue(userId, out var estado) && estado.BloqueadoHasta > ahora)
+                throw new OperationNotAllowedException("Demasiados códigos incorrectos. Esperá unos minutos antes de volver a fichar.");
+
+            var validacion = await _fichajeCodes.ValidarCodigoAsync(idCompany, request.Codigo ?? string.Empty);
+            // Un QR viejo no es un intento de adivinar: se avisa, pero no suma al bloqueo.
+            if (validacion.Estado == FichajeCodigoEstado.Vencido)
+                throw new OperationNotAllowedException("El QR venció: escaneá de nuevo el de la pantalla.");
+            if (validacion.Estado != FichajeCodigoEstado.Valido || validacion.Paso == null)
+            {
+                var intentos = (_fichajeIntentos.TryGetValue(userId, out var previo) ? previo.Intentos : 0) + 1;
+                _fichajeIntentos[userId] = intentos >= FichajeMaxIntentos
+                    ? (0, ahora.Add(FichajeBloqueo))
+                    : (intentos, DateTime.MinValue);
+                throw new OperationNotAllowedException("El código del QR es inválido o venció. Escaneá el QR de nuevo.");
+            }
+            _fichajeIntentos.TryRemove(userId, out _);
+            var paso = validacion.Paso.Value;
+
+            // Anti-replay (chequeo rápido): el mismo paso (o uno más viejo) no se puede usar dos veces con el mismo empleado.
+            // La garantía real es el avance atómico del paso (AvanzarPasoAsync), justo antes de guardar la jornada.
+            if (user.UltimoPasoFichaje.HasValue && paso <= user.UltimoPasoFichaje.Value)
+                throw new OperationNotAllowedException(QrYaUsado);
+
+            var abierta = (await _workdayRepository.GetByUserAsync(userId))
+                .Where(w => w.Estado == StatusDay.Incompleta && w.HoraEntrada.HasValue && !w.HoraSalida.HasValue)
+                .OrderByDescending(w => w.HoraEntrada)
+                .FirstOrDefault();
+
+            FichajeResponseDTO respuesta;
+            if (abierta != null && ahora - abierta.HoraEntrada!.Value < MinJornada)
+                // Doble escaneo: no se cierra la jornada con ~0 h y el paso no se quema.
+                throw new OperationNotAllowedException($"Ya registraste tu entrada a las {HoraArgentina.ALocal(abierta.HoraEntrada.Value):HH:mm}.");
+
+            if (abierta != null && ahora - abierta.HoraEntrada!.Value <= MaxJornadaAbierta)
+                respuesta = await RegistrarSalidaAsync(abierta, user, ahora, paso);
+            else
+                respuesta = await RegistrarEntradaAsync(user, idCompany, ahora, paso);
+
+            return respuesta;
+        }
+
+        private async Task<FichajeResponseDTO> RegistrarEntradaAsync(User user, int idCompany, DateTime ahora, long paso)
+        {
+            var dia = HoraArgentina.DiaDeJornada(ahora);
+
+            // Una sola jornada por día, igual que la carga manual.
+            var delDia = (await _workdayRepository.GetByUserAsync(user.Id))
+                .FirstOrDefault(w => w.DateEntry.Date == dia.Date && w.Estado != StatusDay.Desaprobada);
+            if (delDia != null)
+                throw new OperationNotAllowedException(delDia.Estado == StatusDay.Incompleta
+                    ? $"Tenés una jornada incompleta del {delDia.DateEntry:dd/MM/yyyy}: completala con la hora de salida y el motivo antes de volver a fichar."
+                    : "Ya registraste horas para hoy.");
+
+            await EnsureNoLicenciaAsync(user.Id, idCompany, dia);
+            var (valorHora, esFeriado) = await FreezeRateAsync(user, dia);
+
+            var workday = new Workday
+            {
+                Id = Guid.NewGuid().ToString(),
+                HoursWorked = 0,
+                DateEntry = dia,
+                Estado = StatusDay.Incompleta,
+                IdUser = user.Id,
+                IdCompany = idCompany,
+                ValorHoraAplicado = valorHora,
+                EsFeriado = esFeriado,
+                HoraEntrada = ahora,
+                Origen = OrigenJornada.Qr
+            };
+
+            // Recién con los chequeos de negocio aprobados se avanza el paso (así un rechazo por licencia, cargo, etc. no
+            // quema el QR). El avance es atómico: de dos pedidos simultáneos solo uno llega a crear la jornada.
+            await AvanzarPasoAsync(user, paso);
+            await _workdayRepository.AddAsync(workday);
+
+            return new FichajeResponseDTO { IdWorkday = workday.Id, Tipo = "Entrada", Hora = ahora };
+        }
+
+        private async Task<FichajeResponseDTO> RegistrarSalidaAsync(Workday workday, User user, DateTime ahora, long paso)
+        {
+            var horas = CalcularHoras(workday.HoraEntrada!.Value, ahora);
+
+            // Antes de modificar la jornada: si otro pedido ya usó este paso, no se toca nada.
+            await AvanzarPasoAsync(user, paso);
+
+            workday.HoraSalida = ahora;
+            workday.HoursWorked = horas;
+            workday.Estado = StatusDay.Pendiente;
+
+            await _workdayRepository.UpdateAsync(workday);
+            await TryNotifyAsync(workday, user.Name, edited: false);
+
+            return new FichajeResponseDTO { IdWorkday = workday.Id, Tipo = "Salida", Hora = ahora, HoursWorked = horas };
+        }
+
+        private const string QrYaUsado = "Ese QR ya lo usaste. Esperá a que cambie el código y escaneá de nuevo.";
+
+        private async Task AvanzarPasoAsync(User user, long paso)
+        {
+            if (!await _userRepository.TryAvanzarPasoFichajeAsync(user.Id, paso))
+                throw new OperationNotAllowedException(QrYaUsado);
+            // No se toca user.UltimoPasoFichaje: la entidad está tracked y un SaveChanges posterior mandaría un UPDATE
+            // sin condición que podría bajar el paso guardado por otro pedido concurrente.
+        }
+
+        // Horas entre entrada y salida, a 2 decimales y siempre entre 0 y 24.
+        private static decimal CalcularHoras(DateTime entrada, DateTime salida)
+        {
+            var horas = Math.Round((decimal)(salida - entrada).TotalHours, 2, MidpointRounding.AwayFromZero);
+            return Math.Clamp(horas, 0m, 24m);
+        }
+
+        // El empleado completa una jornada incompleta (se olvidó de fichar la salida): indica la hora y el motivo,
+        // y queda pendiente de aprobación como cualquier solicitud de corrección.
+        public async Task<WorkdayDTO> CompletarAsync(string id, CompletarJornadaRequest request, int userId)
+        {
+            var workday = await _workdayRepository.GetByIdAsync(id)
+                ?? throw new EntityNotFoundException("Workday", id);
+
+            if (workday.IdUser != userId)
+                throw new ForbiddenException();
+
+            if (workday.Estado != StatusDay.Incompleta || !workday.HoraEntrada.HasValue)
+                throw new InvalidOperationException("Solo se pueden completar jornadas incompletas.");
+
+            var motivo = NormalizarMotivo(request.MotivoCorreccion);
+
+            if (!TimeOnly.TryParseExact(request.HoraSalida?.Trim(), new[] { "HH:mm", "HH:mm:ss" }, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var horaSalida))
+                throw new OperationNotAllowedException("La hora de salida no es válida (usá el formato HH:mm).");
+
+            // La salida es la primera vez que el reloj marca esa hora después de la entrada (hora de Argentina).
+            var entradaLocal = HoraArgentina.ALocal(workday.HoraEntrada.Value);
+            var salidaLocal = entradaLocal.Date.Add(horaSalida.ToTimeSpan());
+            if (salidaLocal <= entradaLocal)
+                salidaLocal = salidaLocal.AddDays(1);
+            var salida = HoraArgentina.AUtc(salidaLocal);
+
+            if (salida > _time.GetUtcNow().UtcDateTime)
+                throw new OperationNotAllowedException("La hora de salida no puede ser futura.");
+
+            var horas = CalcularHoras(workday.HoraEntrada.Value, salida);
+
+            var company = await _companyRepository.GetByIdAsync(workday.IdCompany)
+                ?? throw new EntityNotFoundException("Company", workday.IdCompany);
+            EnsureWithinDailyLimit(horas, company);
+
+            await EnsureNoLicenciaAsync(userId, workday.IdCompany, workday.DateEntry);
+
+            workday.HoraSalida = salida;
+            workday.HoursWorked = horas;
+            workday.MotivoCorreccion = motivo;
+            workday.Estado = StatusDay.Pendiente;
+
+            await _workdayRepository.UpdateAsync(workday);
+
+            var user = await _userRepository.GetByIdAsync(userId);
+            await TryNotifyAsync(workday, user?.Name ?? string.Empty, edited: false);
             return WorkdayDTO.FromEntity(workday);
         }
 
@@ -178,6 +398,9 @@ namespace PlataformaAutogestion.Application.Services
             // Verifica que la jornada pertenezca a la empresa del admin
             if (workday.IdCompany != companyId)
                 throw new UnauthorizedAccessException("La jornada no pertenece a tu empresa.");
+
+            if (workday.Estado == StatusDay.Incompleta)
+                throw new InvalidOperationException("La jornada está incompleta (falta la hora de salida): el empleado tiene que completarla antes de poder aprobarla. Si no corresponde, rechazala.");
 
             if (workday.Estado != StatusDay.Pendiente)
                 throw new InvalidOperationException("Solo se pueden aprobar jornadas en estado Pendiente.");
@@ -219,8 +442,8 @@ namespace PlataformaAutogestion.Application.Services
             if (workday.IdCompany != companyId)
                 throw new UnauthorizedAccessException("La jornada no pertenece a tu empresa.");
 
-            if (workday.Estado != StatusDay.Pendiente)
-                throw new InvalidOperationException("Solo se pueden rechazar jornadas en estado Pendiente.");
+            if (workday.Estado != StatusDay.Pendiente && workday.Estado != StatusDay.Incompleta)
+                throw new InvalidOperationException("Solo se pueden rechazar jornadas en estado Pendiente o Incompleta.");
 
             workday.Estado = StatusDay.Desaprobada;
             workday.MotivoRechazo = motivoRechazo;

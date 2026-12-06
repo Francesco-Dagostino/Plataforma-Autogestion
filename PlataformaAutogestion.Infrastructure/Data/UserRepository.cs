@@ -10,6 +10,15 @@ namespace PlataformaAutogestion.Infrastructure.Data
     public class UserRepository : BaseRepository<User>, IUserRepository
     {
         private readonly ApplicationDbContext _context;
+        public async Task<bool> TryAvanzarPasoFichajeAsync(int userId, long paso)
+        {
+            // Un solo UPDATE condicionado: de dos pedidos simultáneos con el mismo paso, solo uno modifica la fila.
+            var filas = await _context.Users.IgnoreQueryFilters()
+                .Where(u => u.Id == userId && (u.UltimoPasoFichaje == null || u.UltimoPasoFichaje < paso))
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.UltimoPasoFichaje, paso));
+            return filas == 1;
+        }
+
         public UserRepository(ApplicationDbContext context) : base(context)
         {
             _context = context;

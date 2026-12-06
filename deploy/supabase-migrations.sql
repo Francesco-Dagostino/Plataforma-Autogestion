@@ -1,5 +1,21 @@
--- Generado con EF Core desde las migraciones del proyecto (incluye hasta la 20261206052036_AddSacTipoLiquidacion). Sin credenciales ni datos de usuarios.
--- Ejecutar en el SQL Editor de Supabase con el rol postgres. Acceso de la aplicacion mediante la API .NET.
+-- Migraciones de produccion (Supabase). La API NO migra la base al arrancar: este script es la unica forma de actualizarla.
+-- Generado con EF Core desde las migraciones del proyecto (incluye hasta la 20261206142047_AddFichajeQr). Sin credenciales ni datos de usuarios.
+--
+-- COMO USARLO
+--   1. Hacer un backup de la base (Supabase > Database > Backups) antes de correrlo.
+--   2. Pegarlo completo en el SQL Editor de Supabase y ejecutarlo con el rol postgres.
+--   3. Es idempotente: cada migracion va en su propio bloque, que solo se ejecuta si su MigrationId NO esta en
+--      "__EFMigrationsHistory", y al terminar registra su fila. Se puede correr de nuevo sin romper nada (las migraciones ya
+--      aplicadas se saltean) y sirve tanto para una base vacia como para una que ya tenga migraciones anteriores.
+--   4. Al final habilita RLS en todas las tablas (el backend se conecta por PostgreSQL con un rol servidor, sin Supabase Auth).
+--
+-- COMO AGREGAR UNA MIGRACION NUEVA
+--   dotnet ef migrations add Nombre -p PlataformaAutogestion.Infrastructure -s PlataformaAutogestion.Api
+--   dotnet ef migrations script <ultima-migracion-anterior> <nueva> --idempotent -p PlataformaAutogestion.Infrastructure -s PlataformaAutogestion.Api
+--   Copiar el resultado ANTES del bloque de RLS del final (con ADD COLUMN IF NOT EXISTS / CREATE TABLE IF NOT EXISTS, como los
+--   bloques existentes) y, si la migracion crea una tabla, agregar su ALTER TABLE ... ENABLE ROW LEVEL SECURITY al final.
+--   Verificado el 2026-12-06 contra PostgreSQL 16: sobre una base vacia y sobre una con EF aplicado hasta
+--   20261103183000_AddCompanyHistoryAccess, corrido dos veces, el esquema queda identico al de "dotnet ef database update".
 SET search_path TO public;
 
 CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
@@ -1001,6 +1017,61 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206052036_AddSacTipoLiquidacion') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261206052036_AddSacTipoLiquidacion', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+-- Fase 7: fichaje con QR (horas de entrada y salida, origen y motivo de la jornada, secreto del QR por empresa y ultimo paso usado) (20261206142047_AddFichajeQr).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    ALTER TABLE "Workdays" ADD COLUMN IF NOT EXISTS "HoraEntrada" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    ALTER TABLE "Workdays" ADD COLUMN IF NOT EXISTS "HoraSalida" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    ALTER TABLE "Workdays" ADD COLUMN IF NOT EXISTS "MotivoCorreccion" character varying(250);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    ALTER TABLE "Workdays" ADD COLUMN IF NOT EXISTS "Origen" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "UltimoPasoFichaje" bigint;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "FichajeSecret" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206142047_AddFichajeQr') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261206142047_AddFichajeQr', '10.0.9');
     END IF;
 END $EF$;
 COMMIT;

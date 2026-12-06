@@ -30,6 +30,17 @@ namespace PlataformaAutogestion.Domain.Entities
         // true si la jornada cayó en fin de semana o feriado (por eso se aplicó el valor hora de feriado).
         public bool EsFeriado { get; set; }
 
+        // Fichaje con QR: instantes en UTC. Nulos en las jornadas cargadas a mano.
+        public DateTime? HoraEntrada { get; set; }
+
+        public DateTime? HoraSalida { get; set; }
+
+        public OrigenJornada Origen { get; set; } = OrigenJornada.Manual;
+
+        // Obligatorio en la carga manual (solicitud de corrección) y al completar una jornada incompleta.
+        [MaxLength(250)]
+        public string? MotivoCorreccion { get; set; }
+
         [Required]
         public int IdCompany { get; set; }
 

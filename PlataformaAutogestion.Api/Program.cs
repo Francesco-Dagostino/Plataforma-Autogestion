@@ -129,6 +129,8 @@ builder.Services.AddHttpClient<IHolidayService, HolidayService>(client =>
 });
 
 builder.Services.AddSingleton<MfaSecretProtector>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IFichajeCodeService, FichajeCodeService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
 builder.Services.AddScoped<ICargoService, CargoService>();
@@ -187,6 +189,11 @@ using (var scope = app.Services.CreateScope())
         CREATE INDEX IF NOT EXISTS ""IX_PasswordResetTokens_UserId"" ON ""PasswordResetTokens"" (""UserId"");
     ");
 }
+
+// El QR del fichaje necesita la URL pública del front. No se corta el arranque (el resto de la API no depende de eso):
+// solo se avisa, y GET api/Fichaje/qr responde 400 hasta que se configure.
+if (!app.Environment.IsDevelopment() && !FichajeCodeService.FrontendUrlEsValida(builder.Configuration["FrontendUrl"]))
+    app.Logger.LogWarning("FrontendUrl no está configurada como una URL https pública (falta o es localhost): el QR de fichaje y los links de los mails no van a funcionar.");
 
 if (app.Environment.IsDevelopment())
 {

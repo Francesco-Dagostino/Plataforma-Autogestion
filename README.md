@@ -2,7 +2,7 @@
 
 Backend REST desarrollado como Trabajo Práctico Integrador (TPI) para Programación 4. La plataforma permite administrar empresas, usuarios, jornadas laborales, aprobaciones y liquidaciones mensuales de haberes para organizaciones con múltiples perfiles de acceso.
 
-La API se encuentra desplegada en Azure App Service y utiliza una base de datos relacional Azure SQL Database mediante Entity Framework Core con enfoque Code First.
+La API utiliza PostgreSQL mediante Entity Framework Core (Npgsql) con enfoque Code First. El despliegue vigente es Docker en Render con la base en Supabase y el front en Vercel (ver `deploy/RENDER.md`); el workflow de Azure del repositorio es el de la entrega original del TPI.
 
 ---
 
@@ -42,11 +42,11 @@ El proyecto está organizado bajo el patrón Clean Architecture, separando respo
 - 🌐 Framework: ASP.NET Core Web API
 - ⚙️ Runtime: .NET 10
 - 🧬 ORM: Entity Framework Core
-- 🗄️ Base de datos: Azure SQL Database / SQL Server
+- 🗄️ Base de datos: PostgreSQL (Npgsql); en producción Supabase
 - 🔐 Autenticación: JWT Bearer con roles y claims
 - 📘 Documentación y pruebas: Swagger / OpenAPI
 - 🚀 CI/CD: GitHub Actions
-- ☁️ Cloud: Azure App Service + Azure SQL Database
+- ☁️ Cloud: Render (API en Docker) + Supabase (PostgreSQL) + Vercel (front). Entrega original del TPI: Azure App Service
 
 ---
 
@@ -84,6 +84,18 @@ El proyecto está organizado bajo el patrón Clean Architecture, separando respo
   - Archivo TXT para lote bancario.
 - 🌎 Consumo de API externa de feriados mediante HttpClientFactory.
 
+### ⚖️ Plan legal (Fases 1 a 8)
+
+Adecuación del sistema a la normativa laboral argentina (Ley de Contrato de Trabajo y recibo de sueldo). El detalle de cada fase, la base legal y las limitaciones está en `PLAN-LEGAL.md` y en `Esquemas/ANEXO-PLAN-LEGAL.md`.
+
+- 🪪 **Datos legales y cargos (F1):** la empresa carga domicilio, actividad, convenio, tipo de empleador y lugar de pago; cada empleado tiene CUIL (con dígito verificador), fecha de ingreso, legajo, obra social y un **cargo**. El valor hora sale del cargo (con valor de feriado propio).
+- 🧊 **Valor hora congelado (F2):** cada jornada guarda el valor hora aplicado y si fue feriado o fin de semana al cargarla; cambiar el cargo después no altera lo ya cargado.
+- 🧮 **Conceptos y motor de liquidación (F3):** conceptos configurables por empresa (haberes 100/110/120/121, antigüedad 130, descuentos 200-230, contribuciones patronales 300-305). El recibo se guarda renglón por renglón (`DetailLiquidation` y `ReciboLinea`): bruto, no remunerativo, descuentos, contribuciones y neto (bruto menos 17%: 11 + 3 + 3).
+- 📄 **Recibo legal en PDF y conformidad (F4):** recibo con datos del empleador y del trabajador, detalle, neto en letras, fecha y período del último depósito de aportes (art. 12 Decreto-Ley 17.250/67) y conformidad digital del empleado.
+- 🏖️ **Licencias y vacaciones (F5):** solicitud del empleado, aprobación del Admin, saldo de vacaciones por antigüedad (art. 150 LCT) y pago en el recibo.
+- 🎁 **Aguinaldo / SAC (F6):** liquidación semestral (Ley 23.041, Decreto 1078/84) calculada sobre las mensuales cerradas.
+- 📲 **Fichaje con QR dinámico (F7):** la empresa muestra en una tablet un QR que rota cada 30 segundos (TOTP con un secreto por empresa, cifrado); el empleado lo escanea con su celular y se registra la entrada o la salida. La carga manual pasa a ser una solicitud de corrección con motivo obligatorio. Las jornadas con entrada sin salida quedan **Incompletas**: no se aprueban ni se liquidan y frenan el cierre del mes hasta resolverlas.
+
 ---
 
 ## 📌 Reglas de Negocio
@@ -103,6 +115,12 @@ El proyecto está organizado bajo el patrón Clean Architecture, separando respo
 - 📅 Una empresa no puede tener más de una liquidación cerrada para el mismo mes y año.
 - 🔁 Para rehacer una liquidación mensual, primero debe anularse la liquidación existente.
 - 🔎 Las consultas están filtradas por empresa mediante filtros globales en ApplicationDbContext.
+- 🧊 El valor hora de cada jornada se congela al cargarla (el del cargo del empleado ese día; feriados y fines de semana usan el valor de feriado del cargo).
+- 🏖️ Un día con licencia pendiente o aprobada no admite jornada (no se paga dos veces); no se cierra un mes con licencias pendientes que lo toquen.
+- 📲 Fichaje con QR: una jornada por día; entrada y salida con el mismo QR (la primera fichada es la entrada, la segunda la salida, a partir de 5 minutos); una jornada abierta más de 16 horas queda Incompleta; el mismo QR no se puede usar dos veces con el mismo empleado.
+- ✍️ La carga manual de horas exige un motivo (3 a 250 caracteres) y queda pendiente de aprobación; una jornada fichada con QR no se edita.
+- 🚧 El Admin no puede aprobar una jornada Incompleta (sí rechazarla); cerrar el mes con Incompletas en el período se frena con un mensaje que nombra empleado y día. La simulación solo advierte.
+- 🎁 El SAC se cierra una vez por empresa y semestre, y solo si ya está cerrada la mensual de junio o diciembre.
 
 ---
 
@@ -126,7 +144,9 @@ Medidas adicionales: 5 códigos incorrectos bloquean los intentos del usuario po
 - AutenticacionService__SecretForKey
 - AutenticacionService__Issuer
 - AutenticacionService__Audience
-- Mfa__EncryptionKey (32 bytes en Base64, por ejemplo `openssl rand -base64 32`)
+- Mfa__EncryptionKey (32 bytes en Base64, por ejemplo `openssl rand -base64 32`). Obligatoria: cifra el secreto MFA y el secreto del QR de fichaje.
+- FrontendUrl: URL https pública del front. **Obligatoria para el fichaje**: es la URL que lleva el QR. Si falta, no es https o es localhost, `GET /api/Fichaje/qr` responde 400 y la API loguea un aviso al arrancar. En desarrollo se define en `appsettings.Development.json` (`http://localhost:5173`).
+- ConnectionStrings__DefaultConnection, EmailService__* y Cors__AllowedOrigins__N: ver `deploy/RENDER.md`.
 
 ### 🌎 Configuración de API externa de feriados
 
@@ -175,11 +195,22 @@ Incluye:
 
 ### 📌 Entidades principales
 
-- Company
-- User
-- Workday
-- Liquidation
-- DetailLiquidation
+- Company (datos legales, `HorasOrdinariasDia`, `DailyHoursLimit`, `FichajeSecret` cifrado)
+- User (CUIL, ingreso, cargo, `UltimoPasoFichaje`)
+- Cargo y RateHistory (valor hora e historial de cambios)
+- Workday (`ValorHoraAplicado`, `EsFeriado`, `Origen`, `HoraEntrada`, `HoraSalida`, `MotivoCorreccion`; estados Aprobada, Desaprobada, Pendiente, Incompleta)
+- ConceptoLiquidacion
+- Liquidation (`Tipo`: Mensual o SAC; datos del último depósito de aportes)
+- DetailLiquidation (recibo: bruto, descuentos, contribuciones, neto, conformidad) y ReciboLinea
+- Licencia
+
+### 🗃️ Migraciones
+
+Hay 17 migraciones de EF Core. **La API no migra la base al arrancar.** En local: `dotnet ef database update -p PlataformaAutogestion.Infrastructure -s PlataformaAutogestion.Api`. En producción (Supabase) se aplica a mano el script idempotente `deploy/supabase-migrations.sql` (un bloque por migración, con backup previo; las instrucciones están en su encabezado y en `deploy/RENDER.md`). Cada migración nueva se agrega también a ese script.
+
+### 🌱 Datos de demostración
+
+Los scripts de `Esquemas/` (`seed-local-demo.sql`, `seed-prod-demo.sql`, `seed-prod-horizonte.sql` y sus `undo-prod-*.sql`) cargan empresas, empleados, jornadas (manuales y fichadas con QR, algunas Incompletas), una liquidación cerrada con recibos, licencias y datos legales de prueba. El del entorno local es idempotente y solo toca empresas cuyo nombre empieza con "Demo ". Los de producción solo agregan datos y no se corren sin revisar.
 
 ---
 
@@ -192,6 +223,10 @@ POST /api/Auth/login
 POST /api/Auth/mfa/setup (token temporal de configuración, SuperAdmin)
 
 POST /api/Auth/mfa/verify (token temporal, SuperAdmin)
+
+POST /api/Auth/forgot-password (público; envía el mail con el link)
+
+POST /api/Auth/reset-password (público; body: email, token y nueva contraseña)
 
 ### 🔔 Avisos del Admin
 
@@ -223,9 +258,17 @@ DELETE /api/Company/{id}
 
 GET /api/Company/mi-empresa (Admin)
 
-PUT /api/Company/valor-hora-feriado (Admin; sin valor vuelve al doble del valor hora)
-
 GET /api/Company/historial-valores (Admin; cambios de valor hora, del más nuevo al más viejo)
+
+GET /api/Company/{id}/historial (SuperAdmin; mismo resultado que resumen)
+
+GET /api/Company/{id}/resumen (SuperAdmin; datos de la empresa y cantidad de empleados, jornadas, liquidaciones y avisos)
+
+PUT /api/Company/{id}/estado (SuperAdmin; activa o desactiva la empresa)
+
+PUT /api/Company/{id}/acceso-historial (SuperAdmin; permite al Admin entrar en modo solo lectura si la empresa está desactivada)
+
+GET /api/Company/consulta-historial (Admin; empleados, jornadas, liquidaciones, valores hora y avisos de su empresa, también si está desactivada)
 
 GET /api/Company/tope-horas (Admin, Empleado)
 
@@ -233,57 +276,85 @@ PUT /api/Company/tope-horas (Admin)
 
 PUT /api/Company/mi-empresa (Admin)
 
-PUT /api/Company/valor-hora (Admin)
-
 ### 👥 Usuarios
 
 GET /api/User/Mi Empresa
-
-GET /api/User/company/{companyId}
 
 GET /api/User/me
 
 PUT /api/User/me
 
-POST /api/User
+POST /api/User (SuperAdmin; crea el Admin de una empresa)
+
+PUT /api/User/{id} (SuperAdmin)
+
+POST /api/User/CrearEmpleado (Admin)
 
 PUT /api/User/empleado/{id} (Admin)
 
-DELETE /api/User/{id}
+DELETE /api/User/{id} (Admin, SuperAdmin; baja lógica si tiene historial)
 
 ### ⏱️ Jornadas
 
 GET /api/Workday/mis-horas
 
-GET /api/Workday/PendientesDeAprobacion
+GET /api/Workday/PendientesDeAprobacion (Admin)
 
-POST /api/Workday/cargar
+GET /api/Workday/Incompletas (Admin; entrada fichada sin salida)
 
-PUT /api/Workday/aprobar/{id}
+POST /api/Workday/cargar (Empleado; solicitud de corrección: exige `motivoCorreccion`)
 
-PUT /api/Workday/{id} (Empleado, jornada pendiente)
+POST /api/Workday/fichar (Empleado; body: { "idCompany": 1, "codigo": "123456" }; devuelve Entrada o Salida y la hora)
 
-PUT /api/Workday/rechazar/{id} (body: { "motivoRechazo": "..." })
+PUT /api/Workday/{id}/completar (Empleado; body: { "horaSalida": "17:30", "motivoCorreccion": "..." }; completa una Incompleta)
+
+PUT /api/Workday/aprobar/{id} (Admin; no aprueba Incompletas)
+
+PUT /api/Workday/{id} (Empleado, jornada manual pendiente)
+
+PUT /api/Workday/rechazar/{id} (Admin; body: { "motivoRechazo": "..." }; Pendiente o Incompleta)
 
 GET /api/Workday/Historial (Admin)
 
+### 📲 Fichaje con QR
+
+GET /api/Fichaje/qr (Admin; devuelve `{ url, expiraEn, segundosRestantes }`; la empresa sale del token y el secreto nunca se expone)
+
+### 💼 Cargos y conceptos (Admin)
+
+GET /api/Cargo, POST /api/Cargo, PUT /api/Cargo/{id}, PUT /api/Cargo/{id}/estado
+
+GET /api/Concepto, POST /api/Concepto, PUT /api/Concepto/{id}, PUT /api/Concepto/{id}/estado
+
+### 🏖️ Licencias y vacaciones
+
+POST /api/Licencia, GET /api/Licencia/mis-licencias, PUT /api/Licencia/{id}/cancelar, GET /api/Licencia/mi-saldo (Empleado)
+
+GET /api/Licencia, PUT /api/Licencia/{id}/aprobar, PUT /api/Licencia/{id}/rechazar, GET /api/Licencia/saldos, GET /api/Licencia/saldo/{idUser} (Admin)
+
 ### 💰 Liquidaciones
 
-GET /api/Liquidation/empleado/{userId}/simular
+POST /api/Liquidation/simular (Admin; advierte si hay jornadas Incompletas del mes)
 
-POST /api/Liquidation/simular
-
-POST /api/Liquidation/cerrar-mes
+POST /api/Liquidation/cerrar-mes (Admin; se frena con Incompletas o licencias pendientes del período)
 
 GET /api/Liquidation/cierre-mes
 
+POST /api/Liquidation/sac/simular, POST /api/Liquidation/sac/cerrar, GET /api/Liquidation/sac?anio=&semestre= (aguinaldo)
+
 DELETE /api/Liquidation/{id}
+
+GET /api/DetailLiquidation/mis-liquidaciones, POST /api/DetailLiquidation/{id}/conformidad (Empleado)
+
+GET /api/DetailLiquidation/porLiquidacion/{idLiquidation} (Admin)
 
 ### 📑 Reportes
 
-GET /api/reports/recibos/{id}
+GET /api/reports/recibos/{id} (Admin; PDF de recibos de la liquidación)
 
-GET /api/reports/banco/{id}
+GET /api/reports/mi-recibo/{detailId} (Empleado; su recibo en PDF)
+
+GET /api/reports/banco/{id} (Admin; TXT para el lote bancario)
 
 ### 🌎 Feriados
 
@@ -303,7 +374,13 @@ git clone https://github.com/Francesco-Dagostino/Plataforma-Autogestion.git
 
 dotnet restore
 
-3. Configurar variables locales o appsettings.Development.json.
+3. Configurar variables locales o `appsettings.Development.json` (copiar `appsettings.Example.json`; incluye `FrontendUrl` y `Mfa:EncryptionKey`). Ese archivo no se versiona.
+
+3b. Crear la base: `dotnet ef database update -p PlataformaAutogestion.Infrastructure -s PlataformaAutogestion.Api`.
+
+3c. Opcional: cargar datos de demostración con `Esquemas/seed-local-demo.sql` (PostgreSQL local).
+
+3d. Tests: `dotnet test` (198 tests de reglas de liquidación, licencias, SAC, recibo y fichaje).
 
 4. Ejecutar la API.
 
@@ -332,3 +409,15 @@ https://localhost:{puerto}/swagger
 - [x] 🚀 Pipeline CI/CD con GitHub Actions hacia Azure.
 - [x] 🌎 Consumo de servicio externo mediante HttpClientFactory.
 - [x] 🔑 Secret JWT configurado mediante variables de entorno en Azure.
+
+---
+
+## 🚫 Fuera de alcance del plan legal
+
+- Impuesto a las Ganancias, embargos, asignaciones familiares y retenciones judiciales.
+- Los porcentajes de contribuciones patronales quedan precargados como referencia y los confirma el contador de cada empresa; no se aplican automáticamente tablas de AFIP/ARCA.
+- Licencia por enfermedad del art. 208 LCT (3 a 12 meses, certificado médico), plus vacacional y licencias especiales del convenio; el pago de vacaciones usa una fórmula simplificada (días x valor diario), no el divisor 25 del art. 155.
+- Control del período de goce de vacaciones (octubre a abril), fraccionamiento y aviso previo.
+- SAC: se calcula sobre el bruto remunerativo de las mensuales cerradas, proporcional por días corridos desde el ingreso; no descuenta inasistencias ni licencias sin goce.
+- Fichaje: geolocalización (no se verifica que el celular esté en el local), turnos partidos (una jornada por día), horarios teóricos, tardanzas y descansos; el candado de intentos es en memoria.
+- Firma digital con validez legal, libro de sueldos digital y presentación ante ARCA.

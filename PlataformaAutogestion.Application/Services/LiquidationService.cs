@@ -48,6 +48,11 @@ namespace PlataformaAutogestion.Application.Services
             if (await _liquidationRepository.ExistsLiquidationForPeriodAsync(companyId, ultimoMesDelSemestre, request.Year, TipoLiquidacion.Sac))
                 throw new InvalidOperationException($"El SAC del {PeriodoFormato.Semestre(request.Year, request.Month <= 6 ? 1 : 2)} ya está cerrado: anulalo, cerrá este mes y volvé a cerrar el SAC.");
 
+            // Una jornada incompleta no se liquida: hay que resolverla (completar o rechazar) antes de cerrar.
+            var incompletas = request.Month is >= 1 and <= 12 ? await DescribirIncompletasAsync(companyId, request.Month, request.Year) : null;
+            if (incompletas != null)
+                throw new InvalidOperationException($"Hay jornadas incompletas en el período ({incompletas}): el empleado tiene que completarlas o vos rechazarlas antes de cerrar el mes.");
+
             // El recibo tiene que informar el último depósito de aportes (art. 12 Decreto-Ley 17.250/67).
             if (!request.FechaPago.HasValue || !request.FechaUltimoDeposito.HasValue || string.IsNullOrWhiteSpace(request.PeriodoUltimoDeposito))
                 throw new InvalidOperationException("Para cerrar el mes cargá la fecha de pago y la fecha y el período del último depósito de aportes.");
@@ -208,7 +213,39 @@ namespace PlataformaAutogestion.Application.Services
 
         public async Task<LiquidacionCierreResponse> SimularLiquidacionResumenAsync(int companyId, LiquidationRequest request)
         {
-            return ToCierreResponse(await GenerarLiquidacionCoreAsync(companyId, request, false));
+            // Las jornadas incompletas no se liquidan: se avisa para que no pasen desapercibidas.
+            var incompletas = request.Month is >= 1 and <= 12 ? await DescribirIncompletasAsync(companyId, request.Month, request.Year) : null;
+
+            LiquidacionCierreResponse respuesta;
+            try
+            {
+                respuesta = ToCierreResponse(await GenerarLiquidacionCoreAsync(companyId, request, false));
+            }
+            catch (InvalidOperationException ex) when (incompletas != null)
+            {
+                throw new InvalidOperationException($"{ex.Message} Ojo: hay jornadas incompletas en el período ({incompletas}) y no se liquidan hasta que se completen o se rechacen.");
+            }
+
+            if (incompletas != null)
+                respuesta.Advertencias.Add($"Hay jornadas incompletas en el período ({incompletas}): no se liquidan. Pedile al empleado que las complete o rechazalas antes de cerrar el mes.");
+            return respuesta;
+        }
+
+        // Jornadas fichadas con QR sin hora de salida del mes (empleado y día), o null si no hay. No tienen horas
+        // aprobables: cerrar el mes sin resolverlas las dejaría afuera sin que nadie lo note.
+        private async Task<string?> DescribirIncompletasAsync(int companyId, int month, int year)
+        {
+            var incompletas = (await _workdayRepository.GetAllByCompanyAsync(companyId))
+                .Where(w => w.Estado == StatusDay.Incompleta && w.DateEntry.Month == month && w.DateEntry.Year == year)
+                .OrderBy(w => w.DateEntry)
+                .ToList();
+            if (!incompletas.Any())
+                return null;
+
+            var detalle = new List<string>();
+            foreach (var w in incompletas.Take(5))
+                detalle.Add($"{(await _userRepository.GetByIdAsync(w.IdUser))?.Name ?? $"Usuario {w.IdUser}"} {w.DateEntry:dd/MM}");
+            return $"{string.Join(", ", detalle)}{(incompletas.Count > 5 ? ", ..." : "")}";
         }
 
         // ---------------------------------------------------------------- Aguinaldo (SAC)

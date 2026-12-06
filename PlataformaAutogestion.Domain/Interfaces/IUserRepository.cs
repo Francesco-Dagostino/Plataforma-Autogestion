@@ -13,5 +13,8 @@ namespace PlataformaAutogestion.Domain.Interfaces
         Task<User?> GetByIdWithDetailsAsync(int id);
         Task<bool> HasRelatedDataAsync(int id);
         Task<bool> CuilExistsInCompanyAsync(int companyId, long cuil, int? excludeUserId = null);
+
+        // Anti-replay atómico del fichaje: avanza UltimoPasoFichaje solo si es nulo o menor al paso. false = ya estaba usado.
+        Task<bool> TryAvanzarPasoFichajeAsync(int userId, long paso);
     }
 }

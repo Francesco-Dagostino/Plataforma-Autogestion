@@ -239,3 +239,48 @@
   - **Responsable:** Equipo completo
   - **Capa:** DevOps / BD
   - *Descripción:* Pendiente: dominio público y base productiva.
+
+---
+
+## ⚖️ ETAPA 8: Plan legal (recibo de sueldo, licencias, SAC y fichaje)
+*Objetivo: adecuar el sistema a la normativa laboral argentina. Detalle de cada fase en `PLAN-LEGAL.md`.*
+
+- [x] **Tarjeta 39: Datos legales y cargos**
+  - **Responsable:** Equipo completo
+  - **Capa:** Domain / Application / API / Frontend / BD
+  - *Descripción:* Datos legales de la empresa y del empleado (CUIL con dígito verificador, ingreso, legajo, obra social) y entidad `Cargo` con valor hora y de feriado. Migración `AddLegalDataCargosAndFrozenRate`.
+
+- [x] **Tarjeta 40: Valor hora congelado en la jornada**
+  - **Responsable:** Equipo completo
+  - **Capa:** Application / BD
+  - *Descripción:* `Workday.ValorHoraAplicado` y `EsFeriado` se fijan al cargar la jornada; migración de datos para las jornadas existentes.
+
+- [x] **Tarjeta 41: Conceptos de liquidación, motor y recibo**
+  - **Responsable:** Equipo completo
+  - **Capa:** Domain / Application / API / Frontend / BD
+  - *Descripción:* `ConceptoLiquidacion` por empresa, `LiquidationEngine` (horas, antigüedad, descuentos, contribuciones) y `ReciboLinea`. Migración `AddConceptosAndRecibo`.
+
+- [x] **Tarjeta 42: Recibo legal en PDF y conformidad**
+  - **Responsable:** Equipo completo
+  - **Capa:** Application / API / Frontend / BD
+  - *Descripción:* PDF del recibo con neto en letras y último depósito de aportes (migración `AddUltimoDepositoAportes`), "Mis recibos" del empleado y conformidad digital.
+
+- [x] **Tarjeta 43: Licencias y vacaciones**
+  - **Responsable:** Equipo completo
+  - **Capa:** Domain / Application / API / Frontend / BD
+  - *Descripción:* Entidad `Licencia`, saldo de vacaciones por antigüedad (art. 150 LCT), pago en el recibo y regla de no pagar dos veces un día con licencia. Migraciones `AddLicencias` y `FreezeValorDiarioLicencia`.
+
+- [x] **Tarjeta 44: Aguinaldo (SAC)**
+  - **Responsable:** Equipo completo
+  - **Capa:** Application / API / Frontend / BD
+  - *Descripción:* `Liquidation.Tipo`, simulación y cierre del SAC semestral (Ley 23.041) y concepto 180. Migración `AddSacTipoLiquidacion`.
+
+- [x] **Tarjeta 45: Fichaje con QR dinámico**
+  - **Responsable:** Equipo completo
+  - **Capa:** Domain / Application / Infrastructure / API / Frontend / BD
+  - *Descripción:* TOTP por empresa (`Company.FichajeSecret` cifrado), `GET /api/Fichaje/qr`, `POST /api/Workday/fichar`, estado `Incompleta`, `Origen`, `HoraEntrada`, `HoraSalida` y `MotivoCorreccion`; Fichador para tablet y `/fichar` para el empleado. Migración `AddFichajeQr`.
+
+- [x] **Tarjeta 46: Seeds, script de producción y documentación del plan legal**
+  - **Responsable:** Equipo completo
+  - **Capa:** BD / Docs
+  - *Descripción:* Seeds de demo con fichajes y jornadas incompletas, `deploy/supabase-migrations.sql` verificado contra una base vacía, READMEs, `deploy/RENDER.md` y `Esquemas/ANEXO-PLAN-LEGAL.md`.

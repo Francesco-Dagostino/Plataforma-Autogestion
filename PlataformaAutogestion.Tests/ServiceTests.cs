@@ -133,11 +133,11 @@ namespace PlataformaAutogestion.Tests
             users.Items.Add(user);
             var workdays = new FakeWorkdayRepo();
             var holidays = new FakeHolidayService();
-            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, holidays, licencias ?? new FakeLicenciaRepo());
+            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, holidays, licencias ?? new FakeLicenciaRepo(), new FakeFichajeCodes());
             return (service, workdays, holidays, user);
         }
 
-        private static WorkdayCreateRequest Req(DateTime date) => new() { HoursWorked = 8, DateEntry = date };
+        private static WorkdayCreateRequest Req(DateTime date) => new() { HoursWorked = 8, DateEntry = date, MotivoCorreccion = "Me olvidé de fichar" };
 
         [Fact]
         public async Task CongelaValorNormalYDeFeriado()

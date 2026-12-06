@@ -34,6 +34,14 @@ namespace PlataformaAutogestion.Application.Models
         [Required]
         public int IdCompany { get; set; }
 
+        public DateTime? HoraEntrada { get; set; }
+
+        public DateTime? HoraSalida { get; set; }
+
+        public OrigenJornada Origen { get; set; }
+
+        public string? MotivoCorreccion { get; set; }
+
         public static WorkdayDTO FromEntity(Workday w) => new WorkdayDTO
         {
             Id = w.Id,
@@ -44,7 +52,11 @@ namespace PlataformaAutogestion.Application.Models
             Estado = w.Estado,
             IdUser = w.IdUser,
             UserName = w.Usuario?.Name ?? string.Empty,
-            IdCompany = w.IdCompany
+            IdCompany = w.IdCompany,
+            HoraEntrada = w.HoraEntrada,
+            HoraSalida = w.HoraSalida,
+            Origen = w.Origen,
+            MotivoCorreccion = w.MotivoCorreccion
         };
     }
 }

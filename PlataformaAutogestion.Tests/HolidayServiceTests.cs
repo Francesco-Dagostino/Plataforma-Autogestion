@@ -70,9 +70,9 @@ namespace PlataformaAutogestion.Tests
             var users = new FakeUserRepo();
             users.Items.Add(new User { Id = 7, Name = "E", IdCompany = 1, IdCargo = 1 });
             var workdays = new FakeWorkdayRepo();
-            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, new FakeHolidayService { Fail = true }, new FakeLicenciaRepo());
+            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, new FakeHolidayService { Fail = true }, new FakeLicenciaRepo(), new FakeFichajeCodes());
 
-            await service.AddAsync(new PlataformaAutogestion.Application.Models.Request.WorkdayCreateRequest { HoursWorked = 4, DateEntry = new DateTime(2026, 11, 21) }, 7);
+            await service.AddAsync(new PlataformaAutogestion.Application.Models.Request.WorkdayCreateRequest { HoursWorked = 4, DateEntry = new DateTime(2026, 11, 21), MotivoCorreccion = "Corrección de prueba" }, 7);
 
             Assert.Equal(2000m, workdays.Items[0].ValorHoraAplicado);
             Assert.True(workdays.Items[0].EsFeriado);

@@ -39,11 +39,20 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 .ToListAsync();
         }
 
+        public async Task<List<Workday>> GetIncompleteByCompanyAsync(int companyId)
+        {
+            return await _context.Workdays
+                .Include(w => w.Usuario)
+                .Where(w => w.IdCompany == companyId && w.Estado == StatusDay.Incompleta)
+                .OrderByDescending(w => w.DateEntry)
+                .ToListAsync();
+        }
+
         public async Task<List<Workday>> GetResolvedByCompanyAsync(int companyId)
         {
             return await _context.Workdays
                 .Include(w => w.Usuario)
-                .Where(w => w.IdCompany == companyId && w.Estado != StatusDay.Pendiente)
+                .Where(w => w.IdCompany == companyId && (w.Estado == StatusDay.Aprobada || w.Estado == StatusDay.Desaprobada))
                 .OrderByDescending(w => w.DateApproval)
                 .ToListAsync();
         }

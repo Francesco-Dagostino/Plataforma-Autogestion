@@ -55,6 +55,9 @@ public class User
 
     public Modalidades Modalidad { get; set; } = Modalidades.Jornalizado;
 
+    // Último paso TOTP (30 s) del QR de fichaje que usó este empleado: evita reutilizar el mismo QR (anti-replay).
+    public long? UltimoPasoFichaje { get; set; }
+
     public int? IdCargo { get; set; }
 
     public Cargo? Cargo { get; set; }

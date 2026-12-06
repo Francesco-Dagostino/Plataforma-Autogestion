@@ -52,6 +52,13 @@ namespace PlataformaAutogestion.Tests
         public Task<List<User>> GetAllByCompanyAsync(int companyId) => Task.FromResult(Items.Where(u => u.IdCompany == companyId).ToList());
         public Task<User?> GetByIdWithDetailsAsync(int id) => GetByIdAsync(id);
         public Task<bool> HasRelatedDataAsync(int id) => Task.FromResult(false);
+        public Task<bool> TryAvanzarPasoFichajeAsync(int userId, long paso)
+        {
+            var user = Items.FirstOrDefault(u => u.Id == userId);
+            if (user == null || (user.UltimoPasoFichaje.HasValue && user.UltimoPasoFichaje.Value >= paso)) return Task.FromResult(false);
+            user.UltimoPasoFichaje = paso;
+            return Task.FromResult(true);
+        }
         public Task<bool> CuilExistsInCompanyAsync(int companyId, long cuil, int? excludeUserId = null) =>
             Task.FromResult(Items.Any(u => u.IdCompany == companyId && u.Cuil == cuil && u.Id != excludeUserId));
     }
@@ -72,9 +79,18 @@ namespace PlataformaAutogestion.Tests
         public Task<int> SaveChangesAsync() => Task.FromResult(0);
         public Task<List<Workday>> GetAllByCompanyAsync(int companyId) => Task.FromResult(Items.Where(w => w.IdCompany == companyId).ToList());
         public Task<List<Workday>> GetByUserAsync(int userId) => Task.FromResult(Items.Where(w => w.IdUser == userId).ToList());
-        public Task<List<Workday>> GetPendingByCompanyAsync(int companyId) => Task.FromResult(new List<Workday>());
-        public Task<List<Workday>> GetResolvedByCompanyAsync(int companyId) => Task.FromResult(new List<Workday>());
+        // Mismos filtros que el repositorio real.
+        public Task<List<Workday>> GetPendingByCompanyAsync(int companyId) => Task.FromResult(Items.Where(w => w.IdCompany == companyId && w.Estado == PlataformaAutogestion.Domain.Enums.QuestionState.StatusDay.Pendiente).ToList());
+        public Task<List<Workday>> GetResolvedByCompanyAsync(int companyId) => Task.FromResult(Items.Where(w => w.IdCompany == companyId && (w.Estado == PlataformaAutogestion.Domain.Enums.QuestionState.StatusDay.Aprobada || w.Estado == PlataformaAutogestion.Domain.Enums.QuestionState.StatusDay.Desaprobada)).ToList());
+        public Task<List<Workday>> GetIncompleteByCompanyAsync(int companyId) => Task.FromResult(Items.Where(w => w.IdCompany == companyId && w.Estado == PlataformaAutogestion.Domain.Enums.QuestionState.StatusDay.Incompleta).ToList());
         public Task<List<Workday>> GetByCompanyAndPeriodAsync(int companyId, DateTime from, DateTime to) => Task.FromResult(new List<Workday>());
+    }
+
+    // Para los tests que no fichan: ningún código es válido.
+    public class FakeFichajeCodes : IFichajeCodeService
+    {
+        public Task<FichajeQrDTO> GenerarQrAsync(int companyId) => throw new NotSupportedException();
+        public Task<FichajeCodigoResultado> ValidarCodigoAsync(int companyId, string codigo) => Task.FromResult(new FichajeCodigoResultado(FichajeCodigoEstado.Invalido));
     }
 
     public class FakeHolidayService : IHolidayService

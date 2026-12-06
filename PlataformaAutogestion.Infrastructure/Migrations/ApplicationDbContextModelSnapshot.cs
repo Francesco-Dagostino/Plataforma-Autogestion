@@ -91,6 +91,10 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("FichajeSecret")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<bool>("HistoryAccessEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -564,6 +568,9 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<long?>("UltimoPasoFichaje")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("UserName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -602,6 +609,12 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("HoraEntrada")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("HoraSalida")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal>("HoursWorked")
                         .HasColumnType("numeric");
 
@@ -611,9 +624,18 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<int>("IdUser")
                         .HasColumnType("integer");
 
+                    b.Property<string>("MotivoCorreccion")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
                     b.Property<string>("MotivoRechazo")
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
+
+                    b.Property<int>("Origen")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<decimal>("ValorHoraAplicado")
                         .ValueGeneratedOnAdd()

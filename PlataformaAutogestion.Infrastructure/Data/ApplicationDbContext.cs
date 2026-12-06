@@ -101,6 +101,7 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.Property(c => c.TipoEmpleador).HasMaxLength(100);
                 entity.Property(c => c.LugarDePago).HasMaxLength(200);
                 entity.Property(c => c.DailyHoursLimit).IsRequired().HasDefaultValue(12m);
+                entity.Property(c => c.FichajeSecret).HasMaxLength(200);
             });
 
             modelBuilder.Entity<Cargo>(entity =>
@@ -245,6 +246,8 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.Property(w => w.Estado).IsRequired();
                 entity.Property(w => w.ValorHoraAplicado).IsRequired().HasDefaultValue(0m);
                 entity.Property(w => w.EsFeriado).IsRequired().HasDefaultValue(false);
+                entity.Property(w => w.Origen).IsRequired().HasDefaultValue(OrigenJornada.Manual);
+                entity.Property(w => w.MotivoCorreccion).HasMaxLength(250);
 
                 // Relaciónes
                 entity.HasOne(w => w.Company)

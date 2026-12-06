@@ -190,7 +190,7 @@ namespace PlataformaAutogestion.Application.Services
             recibo.Neto = recibo.Bruto + recibo.TotalNoRemunerativo - recibo.TotalDescuentos;
         }
 
-        // SAC (Ley 23.041, Decreto 1078/93): 50% de la mayor remuneración mensual (bruto remunerativo) del semestre.
+        // SAC (Ley 23.041, Decreto 1078/84): 50% de la mayor remuneración mensual (bruto remunerativo) del semestre.
         // SIMPLIFICACIÓN del proporcional: si el empleado ingresó durante el semestre, se multiplica por los días corridos desde el
         // ingreso hasta el fin del semestre sobre los días corridos del semestre (la ley cuenta los días trabajados). Sin fecha de
         // ingreso se toma el semestre completo. Cantidad = días computados, Base = mejor remuneración, Porcentaje = 50 si es
