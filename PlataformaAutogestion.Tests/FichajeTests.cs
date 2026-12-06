@@ -566,7 +566,7 @@ namespace PlataformaAutogestion.Tests
 
         // ---- Liquidación: las incompletas no se liquidan y no pasan desapercibidas.
 
-        private static LiquidationService LiquidationBuild()
+        private static (LiquidationService, FakeWorkdayRepo) LiquidationBuild()
         {
             var companies = new FakeCompanyRepo();
             companies.Items.Add(new Company { Id = 1, Name = "A", HorasOrdinariasDia = 8, DailyHoursLimit = 12 });
@@ -577,7 +577,7 @@ namespace PlataformaAutogestion.Tests
             var workdays = new FakeWorkdayRepo();
             workdays.Items.Add(new Workday { Id = "ok", IdUser = 7, IdCompany = 1, HoursWorked = 8, ValorHoraAplicado = 1000m, DateEntry = new DateTime(2026, 10, 5), Estado = StatusDay.Aprobada });
             workdays.Items.Add(new Workday { Id = "inc", IdUser = 7, IdCompany = 1, DateEntry = new DateTime(2026, 10, 6), Estado = StatusDay.Incompleta, Origen = OrigenJornada.Qr, HoraEntrada = new DateTime(2026, 10, 6, 11, 0, 0, DateTimeKind.Utc) });
-            return new LiquidationService(new FakeLiquidationRepo(), workdays, companies, users, conceptos, new FakeLicenciaRepo());
+            return (new LiquidationService(new FakeLiquidationRepo(), workdays, companies, users, conceptos, new FakeLicenciaRepo()), workdays);
         }
 
         private static LiquidationRequest Cierre() => new()
@@ -589,7 +589,7 @@ namespace PlataformaAutogestion.Tests
         [Fact]
         public async Task CerrarElMesConIncompletasSeFrenaConUnMensajeClaro()
         {
-            var service = LiquidationBuild();
+            var (service, _) = LiquidationBuild();
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CerrarMesAsync(1, Cierre()));
 
@@ -598,9 +598,35 @@ namespace PlataformaAutogestion.Tests
         }
 
         [Fact]
+        public async Task CerrarElMesNoSeFrenaPorJornadasPendientesSoloAdviertelaSimulacion()
+        {
+            var (service, workdays) = LiquidationBuild();
+            workdays.Items.RemoveAll(w => w.Id == "inc"); // sin incompletas: lo único que sobra son las pendientes
+            workdays.Items.Add(new Workday { Id = "pend", IdUser = 7, IdCompany = 1, HoursWorked = 8, ValorHoraAplicado = 1000m, DateEntry = new DateTime(2026, 10, 7), Estado = StatusDay.Pendiente });
+
+            var liquidation = await service.CerrarMesAsync(1, Cierre());
+
+            var detail = Assert.Single(liquidation.detailLiquidations);
+            Assert.Equal(8m, detail.TotalHours); // solo la aprobada; la pendiente queda afuera sin frenar el cierre
+        }
+
+        [Fact]
+        public async Task SimularConJornadasPendientesAdviertePeroNoBloquea()
+        {
+            var (service, workdays) = LiquidationBuild();
+            // El mes de octubre ya tiene una aprobada y una incompleta; se agrega una pendiente del mismo mes.
+            workdays.Items.Add(new Workday { Id = "pend", IdUser = 7, IdCompany = 1, HoursWorked = 8, ValorHoraAplicado = 1000m, DateEntry = new DateTime(2026, 10, 7), Estado = StatusDay.Pendiente });
+
+            var simulacion = await service.SimularLiquidacionResumenAsync(1, new LiquidationRequest { Month = 10, Year = 2026 });
+
+            Assert.Contains(simulacion.Advertencias, a => a.Contains("pendientes de aprobación") && a.Contains("Ema 07/10"));
+            Assert.Equal(8m, simulacion.Detalles.Single().TotalHoras); // la pendiente no se liquida
+        }
+
+        [Fact]
         public async Task SimularConIncompletasAdvierteYLiquidaSoloLoAprobado()
         {
-            var service = LiquidationBuild();
+            var (service, _) = LiquidationBuild();
 
             var simulacion = await service.SimularLiquidacionResumenAsync(1, new LiquidationRequest { Month = 10, Year = 2026 });
 

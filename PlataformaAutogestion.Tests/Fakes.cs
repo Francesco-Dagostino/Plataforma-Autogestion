@@ -65,6 +65,7 @@ namespace PlataformaAutogestion.Tests
 
     public class FakeCompanyRepo : FakeRepo<Company>, ICompanyRepository
     {
+        public Task<bool> CuitExistsAsync(long cuit, int? excludeId = null) => Task.FromResult(Items.Any(c => c.Cuit == cuit && c.Id != excludeId));
         public Task<bool> HasRelatedDataAsync(int id) => Task.FromResult(false);
     }
 

@@ -25,8 +25,16 @@ namespace PlataformaAutogestion.Application.Services
             _conceptoRepository = conceptoRepository;
         }
 
+        // Dos empresas con el mismo CUIT serian la misma empresa cargada dos veces.
+        private async Task EnsureCuitIsFreeAsync(long cuit, int? excludeId)
+        {
+            if (await _repository.CuitExistsAsync(cuit, excludeId))
+                throw new OperationNotAllowedException("Ya existe una empresa con ese CUIT.");
+        }
+
         public async Task<CompanyDTO> CreateAsync(CompanyCreateRequest dto)
         {
+            await EnsureCuitIsFreeAsync(dto.Cuit, null);
             var company = new Company
             {
                 Name = dto.Name,
@@ -63,6 +71,10 @@ namespace PlataformaAutogestion.Application.Services
             if (company == null)
                 throw new EntityNotFoundException("Company", id);
 
+            // Solo se valida si el CUIT cambia: una empresa que ya compartía CUIT con otra (datos viejos) puede seguir editándose.
+            if (company.Cuit != dto.Cuit)
+                await EnsureCuitIsFreeAsync(dto.Cuit, id);
+
             company.Name = dto.Name;
             company.Cuit = dto.Cuit;
             company.DateHigh = dto.DateHigh;
@@ -97,6 +109,9 @@ namespace PlataformaAutogestion.Application.Services
         {
             var company = await _repository.GetByIdAsync(id)
                 ?? throw new EntityNotFoundException("Company", id);
+
+            if (company.Cuit != dto.Cuit)
+                await EnsureCuitIsFreeAsync(dto.Cuit, id);
 
             company.Name = dto.Name;
             company.Cuit = dto.Cuit;

@@ -26,6 +26,7 @@ namespace PlataformaAutogestion.Application.Models.Request
 
         [Required]
         [JsonConverter(typeof(JsonStringEnumConverter))]
+        [EnumDataType(typeof(Roles), ErrorMessage = "Rol inválido.")]
         public Roles Role { get; set; }
 
         public int? IdCompany { get; set; }

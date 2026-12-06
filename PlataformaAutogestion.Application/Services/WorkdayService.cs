@@ -115,6 +115,16 @@ namespace PlataformaAutogestion.Application.Services
             return workdays.Select(WorkdayDTO.FromEntity).ToList();
         }
 
+        // Una carga manual declara horas ya trabajadas: no admite horas de menos de media hora ni de un día que todavía no llegó
+        // (el día se mide con la hora de Argentina).
+        private void EnsureManualEntryIsValid(decimal hours, DateTime date)
+        {
+            if (hours < 0.5m)
+                throw new OperationNotAllowedException("Las horas trabajadas tienen que ser como mínimo 0,5.");
+            if (date.Date > HoraArgentina.ALocal(_time.GetUtcNow().UtcDateTime).Date)
+                throw new OperationNotAllowedException("No se pueden cargar horas de un día que todavía no llegó.");
+        }
+
         // La carga manual es una solicitud de corrección: sin motivo no se acepta (el front también lo exige).
         private static string NormalizarMotivo(string? motivo)
         {
@@ -136,6 +146,7 @@ namespace PlataformaAutogestion.Application.Services
                 ?? throw new EntityNotFoundException("Company", idCompany);
 
             var motivo = NormalizarMotivo(request.MotivoCorreccion);
+            EnsureManualEntryIsValid(request.HoursWorked, request.DateEntry);
             EnsureWithinDailyLimit(request.HoursWorked, company);
 
             await EnsureNoDuplicateDayAsync(userId, request.DateEntry);
@@ -192,6 +203,7 @@ namespace PlataformaAutogestion.Application.Services
             var company = await _companyRepository.GetByIdAsync(workday.IdCompany)
                 ?? throw new EntityNotFoundException("Company", workday.IdCompany);
 
+            EnsureManualEntryIsValid(request.HoursWorked, request.DateEntry);
             EnsureWithinDailyLimit(request.HoursWorked, company);
 
             await EnsureNoDuplicateDayAsync(userId, request.DateEntry, id);

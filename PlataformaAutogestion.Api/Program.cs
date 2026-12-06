@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -146,6 +149,10 @@ builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 
 builder.Services.Configure<EmailServiceOptions>(
     builder.Configuration.GetSection(EmailServiceOptions.EmailService));
+// Cola de correos salientes: ver EmailQueue (si la API se reinicia con correos en cola, se pierden).
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+builder.Services.AddHostedService<EmailQueueWorker>();
 builder.Services.AddHttpClient<IEmailService, EmailService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
@@ -168,7 +175,39 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Detrás del proxy de Render, RemoteIpAddress sería la IP del proxy y todos los usuarios compartirían el mismo cupo del rate
+// limiter. Solo ahí se confía en X-Forwarded-For (con el límite por defecto de 1 salto se usa la IP que agregó el proxy, no una
+// que mande el cliente). Fuera de Render no se confía en ese header: cualquiera podría falsearlo.
+var behindRenderProxy = string.Equals(builder.Configuration["RENDER"], "true", StringComparison.OrdinalIgnoreCase);
+if (behindRenderProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
+// Límite para "olvidé mi contraseña": 5 pedidos cada 15 minutos por IP. No se aplica al login (no arriesgar bloquear a todos).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("forgot", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            System.Text.Json.JsonSerializer.Serialize(new { error = "Hiciste demasiados pedidos. Esperá unos minutos antes de volver a intentar." }), token);
+    };
+});
+
 var app = builder.Build();
+
+if (behindRenderProxy)
+    app.UseForwardedHeaders();
 
 // Asegura que la tabla para recuperación de contraseñas exista en la base de datos
 using (var scope = app.Services.CreateScope())
@@ -207,6 +246,7 @@ if (!string.Equals(builder.Configuration["RENDER"], "true", StringComparison.Ord
     app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
+app.UseRateLimiter();
 
 
 app.UseAuthentication();

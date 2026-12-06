@@ -70,7 +70,7 @@ namespace PlataformaAutogestion.Tests
             var users = new FakeUserRepo();
             users.Items.Add(new User { Id = 7, Name = "E", IdCompany = 1, IdCargo = 1 });
             var workdays = new FakeWorkdayRepo();
-            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, new FakeHolidayService { Fail = true }, new FakeLicenciaRepo(), new FakeFichajeCodes());
+            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, new FakeHolidayService { Fail = true }, new FakeLicenciaRepo(), new FakeFichajeCodes(), new FakeTime(new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc)));
 
             await service.AddAsync(new PlataformaAutogestion.Application.Models.Request.WorkdayCreateRequest { HoursWorked = 4, DateEntry = new DateTime(2026, 11, 21), MotivoCorreccion = "Corrección de prueba" }, 7);
 

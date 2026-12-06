@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using PlataformaAutogestion.Application.Models.Request;
 using PlataformaAutogestion.Domain.Interfaces;
 using PlataformaAutogestion.Infrastructure.Services;
@@ -63,11 +64,23 @@ namespace PlataformaAutogestion.Api.Controllers
 
         private int GetMfaUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+        // Piso de tiempo de la respuesta: un correo registrado tarda más (token, mail) que uno desconocido, y esa diferencia
+        // también serviría para saber si existe. Todas las respuestas tardan al menos esto (si el proveedor de correo tarda
+        // más, la diferencia sigue siendo visible).
+        private static readonly TimeSpan ForgotPasswordMinDuration = TimeSpan.FromMilliseconds(1500);
+
         [HttpPost("forgot-password")]
+        [EnableRateLimiting("forgot")]
         public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request)
         {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
             await _authService.ForgotPasswordAsync(request.Email);
-            return Ok(new { message = "Te enviamos un correo para restablecer tu contraseña." });
+
+            var remaining = ForgotPasswordMinDuration - timer.Elapsed;
+            if (remaining > TimeSpan.Zero)
+                await Task.Delay(remaining);
+
+            return Ok(new { message = "Si el correo está registrado, te enviamos un link para restablecer la contraseña." });
         }
 
         [HttpPost("reset-password")]

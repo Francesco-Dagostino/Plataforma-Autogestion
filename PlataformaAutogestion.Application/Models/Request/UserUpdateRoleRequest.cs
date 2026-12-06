@@ -6,6 +6,7 @@ namespace PlataformaAutogestion.Application.Models.Request
     public class UserUpdateRoleRequest
     {
         [Required]
+        [EnumDataType(typeof(Roles), ErrorMessage = "Rol inválido.")]
         public Roles Role { get; set; }
     }
 }

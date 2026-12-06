@@ -133,7 +133,7 @@ namespace PlataformaAutogestion.Tests
             users.Items.Add(user);
             var workdays = new FakeWorkdayRepo();
             var holidays = new FakeHolidayService();
-            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, holidays, licencias ?? new FakeLicenciaRepo(), new FakeFichajeCodes());
+            var service = new WorkdayService(workdays, companies, users, new FakeNotificationService(), cargos, holidays, licencias ?? new FakeLicenciaRepo(), new FakeFichajeCodes(), new FakeTime(new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc)));
             return (service, workdays, holidays, user);
         }
 

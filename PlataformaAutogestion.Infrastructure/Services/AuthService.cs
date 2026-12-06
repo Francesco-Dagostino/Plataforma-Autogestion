@@ -3,6 +3,7 @@ using OtpNet;
 using System.Collections.Concurrent;
 using static PlataformaAutogestion.Domain.Enums.QuestionState;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PlataformaAutogestion.Domain.Entities;
@@ -20,25 +21,31 @@ namespace PlataformaAutogestion.Infrastructure.Services
     {
         private readonly ApplicationDbContext _context;
         private readonly AuthServiceOptions _options;
-        private readonly IEmailService _emailService;
+        private readonly IEmailQueue _emailQueue;
         private readonly IUserRepository _userRepository;
         private readonly IPasswordResetRepository _resetRepository;
         private readonly IConfiguration _configuration;
         private readonly MfaSecretProtector _mfaProtector;
+        private readonly ICompanyRepository _companyRepository;
+        private readonly ILogger<AuthService> _logger;
 
         public AuthService(
             ApplicationDbContext context,
             IOptions<AuthServiceOptions> options,
-            IEmailService emailService,
+            IEmailQueue emailQueue,
             IUserRepository userRepository,
             IPasswordResetRepository resetRepository,
             IConfiguration configuration,
-            MfaSecretProtector mfaProtector)
+            MfaSecretProtector mfaProtector,
+            ICompanyRepository companyRepository,
+            ILogger<AuthService> logger)
         {
+            _companyRepository = companyRepository;
+            _logger = logger;
             _mfaProtector = mfaProtector;
             _context = context;
             _options = options.Value;
-            _emailService = emailService;
+            _emailQueue = emailQueue;
             _userRepository = userRepository;
             _resetRepository = resetRepository;
             _configuration = configuration;
@@ -197,13 +204,14 @@ namespace PlataformaAutogestion.Infrastructure.Services
         {
             var user = await _userRepository.GetByEmailAsync(email);
 
-            // Valida que el email pertenezca a un usuario registrado
+            // No se revela si el correo existe: para un correo desconocido, de un usuario dado de baja o de una empresa
+            // desactivada la respuesta es la misma que si se hubiera enviado (si no, el endpoint público sirve para
+            // averiguar qué correos están registrados).
             if (user == null || !user.IsActive)
-                throw new InvalidOperationException("El correo ingresado no se encuentra registrado.");
+                return;
 
-            if (user.IdCompany.HasValue && !await _context.Companys.IgnoreQueryFilters()
-                    .AnyAsync(company => company.Id == user.IdCompany.Value && company.IsActive))
-                throw new InvalidOperationException("La empresa asociada a este usuario está desactivada.");
+            if (user.IdCompany.HasValue && (await _companyRepository.GetByIdAsync(user.IdCompany.Value))?.IsActive != true)
+                return;
 
             // Invalidar tokens anteriores
             await _resetRepository.InvalidateAllForUserAsync(user.Id);
@@ -230,13 +238,15 @@ namespace PlataformaAutogestion.Infrastructure.Services
             // Construir link de reset
             var frontendUrl = _configuration["FrontendUrl"] ?? "http://localhost:5173";
             var resetLink = $"{frontendUrl}/reset-password?token={tokenPlain}&email={Uri.EscapeDataString(email)}";
-            Console.WriteLine($">>> [LINK DE RECUPERACIÓN]: {resetLink}");
+            // El link es una credencial: solo se muestra en la consola en Development (en producción quedaría en los logs).
+            if (string.Equals(_configuration["ASPNETCORE_ENVIRONMENT"], "Development", StringComparison.OrdinalIgnoreCase))
+                Console.WriteLine($">>> [LINK DE RECUPERACIÓN]: {resetLink}");
 
             // Enviar email
             var htmlBody = $@"
                 <div style='font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto;'>
                     <h2 style='color: #102848;'>Recuperar contraseña</h2>
-                    <p>Hola <strong>{user.Name}</strong>,</p>
+                    <p>Hola <strong>{System.Net.WebUtility.HtmlEncode(user.Name)}</strong>,</p>
                     <p>Recibimos una solicitud para restablecer tu contraseña.</p>
                     <p>Hacé clic en el siguiente botón:</p>
                     <a href='{resetLink}' 
@@ -250,7 +260,11 @@ namespace PlataformaAutogestion.Infrastructure.Services
                     </p>
                 </div>";
 
-            await _emailService.SendEmailAsync(user.Email, "Recuperar contraseña - Autogestión", htmlBody);
+            // El correo se encola y lo envía un proceso aparte: el pedido no espera al proveedor (si no, un correo registrado
+            // tardaría más que uno desconocido, y un fallo del proveedor solo se notaría en los registrados; el endpoint
+            // público serviría para averiguar qué correos tienen cuenta).
+            if (!_emailQueue.TryEnqueue(user.Email, "Recuperar contraseña - Autogestión", htmlBody))
+                _logger.LogWarning("No se pudo encolar el correo de recuperación de contraseña (usuario {UserId}).", user.Id);
         }
 
         public async Task ResetPasswordAsync(string email, string token, string newPassword)

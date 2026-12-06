@@ -16,6 +16,11 @@ namespace PlataformaAutogestion.Infrastructure.Data
             _context = context;
         }
 
+        public async Task<bool> CuitExistsAsync(long cuit, int? excludeId = null)
+        {
+            return await _context.Companys.AnyAsync(c => c.Cuit == cuit && c.Id != excludeId);
+        }
+
         public async Task<bool> HasRelatedDataAsync(int id)
         {
             // Ignora filtros de tenant: el SuperAdmin no pertenece a ninguna empresa

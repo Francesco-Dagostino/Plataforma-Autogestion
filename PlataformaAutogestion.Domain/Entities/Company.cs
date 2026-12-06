@@ -54,7 +54,7 @@ namespace PlataformaAutogestion.Domain.Entities
 
         // Máximo de horas que un empleado puede declarar en un solo día.
         [Required]
-        [Range(typeof(decimal), "0.5", "24", ErrorMessage = "El tope diario debe estar entre 0,5 y 24 horas.")]
+        [Range(0.5, 24, ErrorMessage = "El tope diario debe estar entre 0,5 y 24 horas.")]
         public decimal DailyHoursLimit { get; set; } = 12;
 
         // Secreto TOTP del QR de fichaje, cifrado con MfaSecretProtector. Se genera la primera vez que se pide el QR

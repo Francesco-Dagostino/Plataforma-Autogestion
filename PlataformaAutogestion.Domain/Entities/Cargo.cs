@@ -21,11 +21,11 @@ namespace PlataformaAutogestion.Domain.Entities
         public string? Categoria { get; set; }
 
         [Required]
-        [Range(typeof(decimal), "0.01", "999999999")]
+        [Range(0.01, 999999999)]
         public decimal ValorHora { get; set; }
 
         // Valor hora en feriados y fines de semana. Si es null se paga el doble del valor hora normal.
-        [Range(typeof(decimal), "0.01", "999999999")]
+        [Range(0.01, 999999999)]
         public decimal? ValorHoraFeriado { get; set; }
 
         // Baja lógica: un cargo con historial no se borra.

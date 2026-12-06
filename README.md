@@ -86,7 +86,7 @@ El proyecto está organizado bajo el patrón Clean Architecture, separando respo
 
 ### ⚖️ Plan legal (Fases 1 a 8)
 
-Adecuación del sistema a la normativa laboral argentina (Ley de Contrato de Trabajo y recibo de sueldo). El detalle de cada fase, la base legal y las limitaciones está en `PLAN-LEGAL.md` y en `Esquemas/ANEXO-PLAN-LEGAL.md`.
+Adecuación del sistema a la normativa laboral argentina (Ley de Contrato de Trabajo y recibo de sueldo). El detalle de cada fase, la base legal y las limitaciones está en `PLAN-LEGAL.md` y en `Esquemas/ANEXO-PLAN-LEGAL.md`. Para una explicación completa de qué había antes, qué se agregó y corrigió y cómo se probó, ver **`CAMBIOS-PLAN-LEGAL.md`**.
 
 - 🪪 **Datos legales y cargos (F1):** la empresa carga domicilio, actividad, convenio, tipo de empleador y lugar de pago; cada empleado tiene CUIL (con dígito verificador), fecha de ingreso, legajo, obra social y un **cargo**. El valor hora sale del cargo (con valor de feriado propio).
 - 🧊 **Valor hora congelado (F2):** cada jornada guarda el valor hora aplicado y si fue feriado o fin de semana al cargarla; cambiar el cargo después no altera lo ya cargado.
@@ -380,7 +380,7 @@ dotnet restore
 
 3c. Opcional: cargar datos de demostración con `Esquemas/seed-local-demo.sql` (PostgreSQL local).
 
-3d. Tests: `dotnet test` (198 tests de reglas de liquidación, licencias, SAC, recibo y fichaje).
+3d. Tests: `dotnet test` (219 tests de reglas de liquidación, licencias, SAC, recibo y fichaje).
 
 4. Ejecutar la API.
 

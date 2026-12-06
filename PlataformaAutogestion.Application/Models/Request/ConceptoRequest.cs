@@ -13,6 +13,7 @@ namespace PlataformaAutogestion.Application.Models.Request
         [MaxLength(150)]
         public string Descripcion { get; set; } = string.Empty;
 
+        [EnumDataType(typeof(TipoConcepto), ErrorMessage = "Tipo de concepto inválido.")]
         public TipoConcepto Tipo { get; set; }
 
         [Range(0, 100)]
@@ -21,6 +22,7 @@ namespace PlataformaAutogestion.Application.Models.Request
         [Range(0, 999999999)]
         public decimal? MontoFijo { get; set; }
 
+        [EnumDataType(typeof(BaseCalculo), ErrorMessage = "Base de cálculo inválida.")]
         public BaseCalculo BaseCalculo { get; set; }
 
         [Range(0, 999999999)]

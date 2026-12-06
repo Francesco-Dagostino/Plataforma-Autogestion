@@ -228,15 +228,24 @@ namespace PlataformaAutogestion.Application.Services
 
             if (incompletas != null)
                 respuesta.Advertencias.Add($"Hay jornadas incompletas en el período ({incompletas}): no se liquidan. Pedile al empleado que las complete o rechazalas antes de cerrar el mes.");
+
+            // Las pendientes tampoco se liquidan (solo cuentan las aprobadas) y cerrar el mes no las bloquea: se avisa para
+            // que nadie quede sin cobrar horas sin darse cuenta.
+            var pendientes = request.Month is >= 1 and <= 12 ? await DescribirJornadasAsync(companyId, request.Month, request.Year, StatusDay.Pendiente) : null;
+            if (pendientes != null)
+                respuesta.Advertencias.Add($"Hay jornadas pendientes de aprobación en el período ({pendientes}): no se liquidan. Aprobalas o rechazalas antes de cerrar el mes.");
             return respuesta;
         }
 
         // Jornadas fichadas con QR sin hora de salida del mes (empleado y día), o null si no hay. No tienen horas
         // aprobables: cerrar el mes sin resolverlas las dejaría afuera sin que nadie lo note.
-        private async Task<string?> DescribirIncompletasAsync(int companyId, int month, int year)
+        private Task<string?> DescribirIncompletasAsync(int companyId, int month, int year) =>
+            DescribirJornadasAsync(companyId, month, year, StatusDay.Incompleta);
+
+        private async Task<string?> DescribirJornadasAsync(int companyId, int month, int year, StatusDay estado)
         {
             var incompletas = (await _workdayRepository.GetAllByCompanyAsync(companyId))
-                .Where(w => w.Estado == StatusDay.Incompleta && w.DateEntry.Month == month && w.DateEntry.Year == year)
+                .Where(w => w.Estado == estado && w.DateEntry.Month == month && w.DateEntry.Year == year)
                 .OrderBy(w => w.DateEntry)
                 .ToList();
             if (!incompletas.Any())

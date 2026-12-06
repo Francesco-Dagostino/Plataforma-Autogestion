@@ -5,7 +5,7 @@ namespace PlataformaAutogestion.Application.Models.Request
     public class WorkdayCreateRequest
     {
         [Required]
-        [Range(typeof(decimal), "0", "24", ErrorMessage = "Las horas trabajadas deben estar entre 0 y 24.")]
+        [Range(0.5, 24, ErrorMessage = "Las horas trabajadas deben estar entre 0,5 y 24.")]
         public decimal HoursWorked { get; set; } = 0;
 
         [Required]
