@@ -22,6 +22,44 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Cargo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("IdCompany")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("ValorHora")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ValorHoraFeriado")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdCompany");
+
+                    b.ToTable("Cargos", (string)null);
+                });
+
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Company", b =>
                 {
                     b.Property<int>("Id")
@@ -29,6 +67,14 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActividadPrincipal")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ConvenioColectivo")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
 
                     b.Property<long>("Cuit")
                         .HasColumnType("bigint");
@@ -41,18 +87,31 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<DateTime>("DateHigh")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Domicilio")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("HistoryAccessEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal?>("HolidayHourlyRate")
                         .HasColumnType("numeric");
+
+                    b.Property<decimal>("HorasOrdinariasDia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric")
+                        .HasDefaultValue(8m);
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
-                    b.Property<bool>("HistoryAccessEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
+                    b.Property<string>("LugarDePago")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -62,9 +121,63 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<decimal>("ParameterSystem")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("TipoEmpleador")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.HasKey("Id");
 
                     b.ToTable("Companys", (string)null);
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.ConceptoLiquidacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BaseCalculo")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("BaseMaxima")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BaseMinima")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Codigo")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("IdCompany")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal?>("MontoFijo")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Porcentaje")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdCompany", "Codigo")
+                        .IsUnique();
+
+                    b.ToTable("Conceptos", (string)null);
                 });
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.DetailLiquidation", b =>
@@ -78,6 +191,15 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("Bruto")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("ConformidadEmpleado")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FechaPago")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("IdCompany")
                         .HasColumnType("integer");
 
@@ -87,7 +209,23 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<int>("IdUser")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("Neto")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Periodo")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<decimal>("TotalContribuciones")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalDescuentos")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("TotalHours")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalNoRemunerativo")
                         .HasColumnType("numeric");
 
                     b.HasKey("Id");
@@ -101,6 +239,61 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.ToTable("Details", (string)null);
                 });
 
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Licencia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Desde")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Dias")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("FechaResolucion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FechaSolicitud")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Hasta")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("IdCompany")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("IdUser")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("ValorDiarioAplicado")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdCompany", "Estado");
+
+                    b.HasIndex("IdUser", "Desde");
+
+                    b.ToTable("Licencias", (string)null);
+                });
+
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Liquidation", b =>
                 {
                     b.Property<int>("Id")
@@ -109,7 +302,14 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BancoUltimoDeposito")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("ExecutionDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FechaUltimoDeposito")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("IdCompany")
@@ -120,6 +320,15 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
                     b.Property<DateTime>("LiquidationDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PeriodoUltimoDeposito")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<int>("Tipo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<decimal>("Total")
                         .HasColumnType("numeric");
@@ -217,6 +426,9 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<DateTime>("ChangedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("IdCargo")
+                        .HasColumnType("integer");
+
                     b.Property<int>("IdCompany")
                         .HasColumnType("integer");
 
@@ -240,9 +452,55 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IdCargo");
+
                     b.HasIndex("IdCompany", "ChangedAt");
 
                     b.ToTable("RateHistories", (string)null);
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.ReciboLinea", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("Base")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Cantidad")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Codigo")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("IdDetailLiquidation")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Porcentaje")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdDetailLiquidation");
+
+                    b.ToTable("ReciboLineas", (string)null);
                 });
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.User", b =>
@@ -256,16 +514,29 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Property<DateTime>("CreationDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("Cuil")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("FechaIngreso")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("IdCargo")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("IdCompany")
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Legajo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<bool>("MfaEnabled")
                         .HasColumnType("boolean");
@@ -274,8 +545,17 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<int>("Modalidad")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ObraSocial")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
@@ -294,7 +574,10 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IdCompany");
+                    b.HasIndex("IdCargo");
+
+                    b.HasIndex("IdCompany", "Cuil")
+                        .IsUnique();
 
                     b.ToTable("Users", (string)null);
                 });
@@ -310,6 +593,11 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
                     b.Property<DateTime>("DateEntry")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EsFeriado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
@@ -327,6 +615,11 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
 
+                    b.Property<decimal>("ValorHoraAplicado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric")
+                        .HasDefaultValue(0m);
+
                     b.HasKey("Id");
 
                     b.HasIndex("IdCompany");
@@ -334,6 +627,28 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.HasIndex("IdUser");
 
                     b.ToTable("Workdays", (string)null);
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Cargo", b =>
+                {
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.Company", "Company")
+                        .WithMany("cargos")
+                        .HasForeignKey("IdCompany")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.ConceptoLiquidacion", b =>
+                {
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("IdCompany")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.DetailLiquidation", b =>
@@ -361,6 +676,25 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Navigation("Liquidation");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Licencia", b =>
+                {
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("IdCompany")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.User", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("IdUser")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Liquidation", b =>
@@ -398,21 +732,44 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.RateHistory", b =>
                 {
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.Cargo", "Cargo")
+                        .WithMany()
+                        .HasForeignKey("IdCargo")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("PlataformaAutogestion.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("IdCompany")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.Navigation("Cargo");
+
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.ReciboLinea", b =>
+                {
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.DetailLiquidation", null)
+                        .WithMany("Lineas")
+                        .HasForeignKey("IdDetailLiquidation")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.User", b =>
                 {
+                    b.HasOne("PlataformaAutogestion.Domain.Entities.Cargo", "Cargo")
+                        .WithMany("users")
+                        .HasForeignKey("IdCargo")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("PlataformaAutogestion.Domain.Entities.Company", "Company")
                         .WithMany("users")
                         .HasForeignKey("IdCompany")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Cargo");
 
                     b.Navigation("Company");
                 });
@@ -436,8 +793,15 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Cargo", b =>
+                {
+                    b.Navigation("users");
+                });
+
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Company", b =>
                 {
+                    b.Navigation("cargos");
+
                     b.Navigation("detailLiquidations");
 
                     b.Navigation("liquidations");
@@ -445,6 +809,11 @@ namespace PlataformaAutogestion.Infrastructure.Migrations
                     b.Navigation("users");
 
                     b.Navigation("workdays");
+                });
+
+            modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.DetailLiquidation", b =>
+                {
+                    b.Navigation("Lineas");
                 });
 
             modelBuilder.Entity("PlataformaAutogestion.Domain.Entities.Liquidation", b =>

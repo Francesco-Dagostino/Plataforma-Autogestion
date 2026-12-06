@@ -24,6 +24,12 @@ namespace PlataformaAutogestion.Domain.Entities
         [Required]
         public StatusDay Estado { get; set; }
 
+        // Valor hora del cargo del empleado, congelado al cargar la jornada: no cambia si después cambia el cargo.
+        public decimal ValorHoraAplicado { get; set; }
+
+        // true si la jornada cayó en fin de semana o feriado (por eso se aplicó el valor hora de feriado).
+        public bool EsFeriado { get; set; }
+
         [Required]
         public int IdCompany { get; set; }
 

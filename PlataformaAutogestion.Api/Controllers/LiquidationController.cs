@@ -29,37 +29,6 @@ namespace PlataformaAutogestion.Api.Controllers
             return companyId;
         }
 
-        [HttpGet("empleado/{userId}/simular")]
-        public async Task<IActionResult> SimularSueldoEmpleado(int userId, [FromQuery] int month, [FromQuery] int year)
-        {
-            try
-            {
-                int? companyId = null;
-
-                if (User.IsInRole("Empleado"))
-                {
-                    // Previene IDOR: empleado solo simula su propio sueldo
-                    userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-                }
-                else if (User.IsInRole("Admin"))
-                {
-                    // Admin solo puede simular empleados de su empresa
-                    companyId = GetCompanyIdFromToken();
-                }
-
-                var simulacion = await _liquidationService.SimularSueldoEmpleadoAsync(userId, month, year, companyId);
-                return Ok(simulacion);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return Forbid();
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { error = ex.Message });
-            }
-        }
-
         [Authorize(Roles = "Admin")]
         [HttpPost("simular")]
         public async Task<IActionResult> SimularEmpresa([FromBody] LiquidationRequest request)
@@ -67,7 +36,8 @@ namespace PlataformaAutogestion.Api.Controllers
             try
             {
                 var companyId = GetCompanyIdFromToken();
-                var simulacion = await _liquidationService.SimularLiquidacionAsync(companyId, request);
+                // Vista previa en DTO: nunca se serializan entidades (el User lleva el hash de la contraseña).
+                var simulacion = await _liquidationService.SimularLiquidacionResumenAsync(companyId, request);
                 return Ok(simulacion);
             }
             catch (Exception ex)
@@ -93,9 +63,74 @@ namespace PlataformaAutogestion.Api.Controllers
                         liquidacionId = liquidacion.Id,
                         periodoLiquidado = liquidacion.LiquidationDate, // Ej: 30/06
                         fechaEjecucion = liquidacion.ExecutionDate,     // Ej: 18/06 20:15
-                        total = liquidacion.Total
+                        total = liquidacion.Total,
+                        fechaUltimoDeposito = liquidacion.FechaUltimoDeposito,
+                        periodoUltimoDeposito = liquidacion.PeriodoUltimoDeposito,
+                        bancoUltimoDeposito = liquidacion.BancoUltimoDeposito
                     }
                 });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        // ----- Aguinaldo (SAC) -----
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("sac/simular")]
+        public async Task<IActionResult> SimularSac([FromBody] SacRequest request)
+        {
+            try
+            {
+                return Ok(await _liquidationService.SimularSacAsync(GetCompanyIdFromToken(), request));
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("sac/cerrar")]
+        public async Task<IActionResult> CerrarSac([FromBody] SacRequest request)
+        {
+            try
+            {
+                var liquidacion = await _liquidationService.CerrarSacAsync(GetCompanyIdFromToken(), request);
+                return Ok(new
+                {
+                    mensaje = "SAC cerrado correctamente.",
+                    data = new
+                    {
+                        liquidacionId = liquidacion.Id,
+                        periodoLiquidado = liquidacion.LiquidationDate,
+                        fechaEjecucion = liquidacion.ExecutionDate,
+                        total = liquidacion.Total,
+                        fechaUltimoDeposito = liquidacion.FechaUltimoDeposito,
+                        periodoUltimoDeposito = liquidacion.PeriodoUltimoDeposito,
+                        bancoUltimoDeposito = liquidacion.BancoUltimoDeposito
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpGet("sac")]
+        public async Task<IActionResult> GetSac([FromQuery] int anio, [FromQuery] int semestre)
+        {
+            try
+            {
+                return Ok(await _liquidationService.GetSacAsync(GetCompanyIdFromToken(), anio, semestre));
+            }
+            catch (EntityNotFoundException)
+            {
+                return NotFound(new { error = $"No se encontró ningún SAC cerrado para el {semestre}º semestre de {anio}." });
             }
             catch (Exception ex)
             {

@@ -12,6 +12,11 @@ namespace PlataformaAutogestion.Domain.Entities
 
         public Company Company { get; set; } = null!;
 
+        // Cargo al que corresponde el valor; null en registros anteriores a los cargos.
+        public int? IdCargo { get; set; }
+
+        public Cargo? Cargo { get; set; }
+
         // "Normal" (valor hora) o "Feriado" (valor hora de feriados y fines de semana).
         [Required]
         [MaxLength(20)]

@@ -13,12 +13,42 @@ namespace PlataformaAutogestion.Application.Services
     {
         private readonly IUserRepository _userRepository;
         private readonly ICompanyRepository _companyRepository;
+        private readonly ICargoRepository _cargoRepository;
+        private readonly IWorkdayRepository _workdayRepository;
+        private readonly IHolidayService _holidayService;
 
-        public UserService(IUserRepository userRepository, ICompanyRepository companyRepository)
+        public UserService(IUserRepository userRepository, ICompanyRepository companyRepository, ICargoRepository cargoRepository, IWorkdayRepository workdayRepository, IHolidayService holidayService)
         {
             _userRepository = userRepository;
             _companyRepository = companyRepository;
+            _cargoRepository = cargoRepository;
+            _workdayRepository = workdayRepository;
+            _holidayService = holidayService;
         }
+
+        // Valida los datos laborales y devuelve el cargo elegido (de la misma empresa y activo).
+        private async Task<Cargo> EnsureLaborDataAsync(int companyId, long cuil, DateTime fechaIngreso, int idCargo, int? excludeUserId)
+        {
+            if (!CuilValidator.IsValid(cuil))
+                throw new OperationNotAllowedException("El CUIL no es válido: revisá los 11 dígitos y el dígito verificador.");
+
+            if (fechaIngreso.Date > DateTime.UtcNow.Date)
+                throw new OperationNotAllowedException("La fecha de ingreso no puede ser futura.");
+
+            if (await _userRepository.CuilExistsInCompanyAsync(companyId, cuil, excludeUserId))
+                throw new OperationNotAllowedException("Ya hay un empleado con ese CUIL en la empresa.");
+
+            var cargo = await _cargoRepository.GetByIdAsync(idCargo);
+            if (cargo == null || cargo.IdCompany != companyId)
+                throw new OperationNotAllowedException("El cargo elegido no existe en tu empresa.");
+            if (!cargo.IsActive)
+                throw new OperationNotAllowedException("El cargo elegido está dado de baja.");
+
+            return cargo;
+        }
+
+        private static string? Clean(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         public async Task<List<UserDTO>> GetAllAsync()
         {
@@ -93,6 +123,7 @@ namespace PlataformaAutogestion.Application.Services
                 throw new OperationNotAllowedException("No se pueden crear usuarios para una empresa desactivada.");
 
             await EnsureUniqueAsync(request.UserName, request.Email);
+            var cargo = await EnsureLaborDataAsync(companyId, request.Cuil, request.FechaIngreso, request.IdCargo, null);
 
             var user = new User
             {
@@ -102,10 +133,17 @@ namespace PlataformaAutogestion.Application.Services
                 Password = PasswordHasher.Hash(request.Password),
                 role = Roles.Empleado,
                 IdCompany = companyId,
-                CreationDate = DateTime.UtcNow
+                CreationDate = DateTime.UtcNow,
+                Cuil = request.Cuil,
+                FechaIngreso = DateTime.SpecifyKind(request.FechaIngreso.Date, DateTimeKind.Utc),
+                Legajo = Clean(request.Legajo),
+                ObraSocial = Clean(request.ObraSocial),
+                Modalidad = Modalidades.Jornalizado,
+                IdCargo = cargo.Id
             };
 
             await _userRepository.AddAsync(user);
+            user.Cargo = cargo;
             return UserDTO.FromEntity(user);
         }
 
@@ -138,14 +176,34 @@ namespace PlataformaAutogestion.Application.Services
             if (emailOwner != null && emailOwner.Id != id)
                 throw new OperationNotAllowedException("Ya existe un usuario con ese correo.");
 
+            var cargo = await EnsureLaborDataAsync(companyId, request.Cuil, request.FechaIngreso, request.IdCargo, id);
+
             user.Name = request.Name;
             user.Email = request.Email;
             user.UserName = request.UserName;
+            user.Cuil = request.Cuil;
+            user.FechaIngreso = DateTime.SpecifyKind(request.FechaIngreso.Date, DateTimeKind.Utc);
+            user.Legajo = Clean(request.Legajo);
+            user.ObraSocial = Clean(request.ObraSocial);
+            user.IdCargo = cargo.Id;
 
             if (!string.IsNullOrWhiteSpace(request.Password))
                 user.Password = PasswordHasher.Hash(request.Password);
 
+            // Jornadas sin valor hora congelado (anteriores a los cargos): se fijan ahora con el cargo asignado.
+            var unpriced = (await _workdayRepository.GetByUserAsync(id))
+                .Where(w => w.ValorHoraAplicado <= 0 && w.Estado != StatusDay.Desaprobada).ToList();
+            var holidays = unpriced.Count > 0
+                ? await HolidayPayRule.LoadHolidaysAsync(_holidayService, unpriced.Select(w => w.DateEntry))
+                : new HashSet<DateTime>();
+
             await _userRepository.UpdateAsync(user);
+
+            foreach (var workday in unpriced)
+            {
+                (workday.ValorHoraAplicado, workday.EsFeriado) = HolidayPayRule.HourlyRateFor(workday.DateEntry, cargo, holidays);
+                await _workdayRepository.UpdateAsync(workday);
+            }
         }
 
         public async Task UpdateProfileAsync(int id, UserUpdateProfileRequest request)

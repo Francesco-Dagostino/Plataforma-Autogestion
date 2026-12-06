@@ -12,7 +12,8 @@ namespace PlataformaAutogestion.Application.Models.Response
         public decimal AverageHoursPerDay { get; set; }
         // Aprobadas sobre las resueltas (aprobadas + rechazadas), en porcentaje; null si no hay resueltas.
         public decimal? ApprovalRate { get; set; }
-        // Horas aprobadas por el valor hora actual de la empresa.
+        // "Haberes por horas": horas aprobadas por el valor hora congelado de cada jornada. NO incluye antigüedad, recargos de
+        // horas extra, no remunerativos ni contribuciones patronales; el neto real sale del cierre de la liquidación.
         public decimal Cost { get; set; }
         // Porcentaje del costo total del período.
         public decimal CostShare { get; set; }
@@ -30,9 +31,6 @@ namespace PlataformaAutogestion.Application.Models.Response
     {
         public int Month { get; set; }
         public int Year { get; set; }
-        public decimal HourlyRate { get; set; }
-        // Valor hora que se paga en feriados y fines de semana.
-        public decimal HolidayHourlyRate { get; set; }
         public decimal TotalApprovedHours { get; set; }
         public decimal TotalPendingHours { get; set; }
         public decimal TotalRejectedHours { get; set; }

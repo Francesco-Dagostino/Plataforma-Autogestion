@@ -12,5 +12,6 @@ namespace PlataformaAutogestion.Domain.Interfaces
         Task<List<User>> GetAllByCompanyAsync(int companyId);
         Task<User?> GetByIdWithDetailsAsync(int id);
         Task<bool> HasRelatedDataAsync(int id);
+        Task<bool> CuilExistsInCompanyAsync(int companyId, long cuil, int? excludeUserId = null);
     }
 }

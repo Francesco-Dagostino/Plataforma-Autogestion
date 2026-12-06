@@ -39,6 +39,26 @@ public class User
 
     public bool MfaEnabled { get; set; } = false;
 
+    // Datos laborales para el recibo de sueldo.
+    // CUIL de 11 dígitos (se valida el dígito verificador en el servicio).
+    [Range(10000000000L, 99999999999L, ErrorMessage = "El CUIL debe tener 11 dígitos")]
+    public long? Cuil { get; set; }
+
+    // Base de antigüedad, vacaciones e indemnización.
+    public DateTime? FechaIngreso { get; set; }
+
+    [MaxLength(30)]
+    public string? Legajo { get; set; }
+
+    [MaxLength(100)]
+    public string? ObraSocial { get; set; }
+
+    public Modalidades Modalidad { get; set; } = Modalidades.Jornalizado;
+
+    public int? IdCargo { get; set; }
+
+    public Cargo? Cargo { get; set; }
+
     public int? IdCompany { get; set; }
 
     public Company? Company { get; set; }

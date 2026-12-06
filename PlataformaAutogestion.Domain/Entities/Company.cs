@@ -23,13 +23,34 @@ namespace PlataformaAutogestion.Domain.Entities
         // Permite al Admin entrar en modo de solo lectura cuando la empresa está desactivada.
         public bool HistoryAccessEnabled { get; set; }
 
-        [Required]
-        [Range(typeof(decimal), "0.01", "999999999")]
+        // LEGADO: ya no se usa para calcular nada (el valor hora sale del Cargo, congelado en cada Workday).
+        // Las columnas se conservan solo como origen de la migración de datos de las jornadas viejas.
         public decimal ParameterSystem { get; set; }
 
-        // Valor hora en feriados y fines de semana. Si es null se paga el doble del valor hora normal.
-        [Range(typeof(decimal), "0.01", "999999999")]
+        // LEGADO: ver ParameterSystem.
         public decimal? HolidayHourlyRate { get; set; }
+
+        // Horas ordinarias por día: lo que excede cada jornada se liquida como hora extra (conceptos 120 y 121).
+        [Range(typeof(decimal), "1", "24")]
+        public decimal HorasOrdinariasDia { get; set; } = 8;
+
+        // Datos legales del empleador para el recibo de sueldo.
+        [MaxLength(200)]
+        public string? Domicilio { get; set; }
+
+        [MaxLength(150)]
+        public string? ActividadPrincipal { get; set; }
+
+        // Texto libre, ej. "CCT 130/75 Comercio".
+        [MaxLength(150)]
+        public string? ConvenioColectivo { get; set; }
+
+        // Tipo de empleador (define las alícuotas de contribuciones). Texto libre hasta definir el catálogo.
+        [MaxLength(100)]
+        public string? TipoEmpleador { get; set; }
+
+        [MaxLength(200)]
+        public string? LugarDePago { get; set; }
 
         // Máximo de horas que un empleado puede declarar en un solo día.
         [Required]
@@ -40,6 +61,7 @@ namespace PlataformaAutogestion.Domain.Entities
         public List<User> users { get; set; } = new();
         public List<Workday> workdays { get; set; } = new();
         public List<DetailLiquidation> detailLiquidations { get; set; } = new();
+        public List<Cargo> cargos { get; set; } = new();
 
         public Company() { }
     }

@@ -25,6 +25,16 @@ namespace PlataformaAutogestion.Api.Controllers
             return Ok(details);
         }
 
+        // Conformidad digital: solo sobre un recibo propio de una liquidación cerrada.
+        [Authorize(Roles = "Empleado")]
+        [HttpPost("{id:int}/conformidad")]
+        public async Task<IActionResult> DarConformidad(int id)
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var fecha = await _detailLiquidationService.DarConformidadAsync(id, userId);
+            return Ok(new { conformidadEmpleado = fecha });
+        }
+
         [Authorize(Roles = "Admin")]
         [HttpGet("porLiquidacion/{idLiquidation:int}")]
         public async Task<IActionResult> GetByLiquidation(int idLiquidation)

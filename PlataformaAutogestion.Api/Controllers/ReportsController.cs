@@ -16,11 +16,20 @@ namespace PlataformaAutogestion.Api.Controllers
             _reporteService = reporteService;
         }
 
+        // La empresa sale del token, nunca de la URL: un admin no puede pedir liquidaciones de otra empresa.
+        // Si no existe (o es de otra empresa) responde 404 y si no tiene detalles 400, vía ExceptionMiddleware.
+        private int GetCompanyIdFromToken()
+        {
+            if (!int.TryParse(User.FindFirst("IdCompany")?.Value, out var companyId))
+                throw new UnauthorizedAccessException("El token no contiene una empresa válida.");
+            return companyId;
+        }
+
         [Authorize(Roles = "Admin")]
-        [HttpGet("recibos/{id}")]
+        [HttpGet("recibos/{id:int}")]
         public async Task<IActionResult> GenerarRecibos(int id)
         {
-            var pdf = await _reporteService.GenerarPdfRecibosAsync(id);
+            var pdf = await _reporteService.GenerarPdfRecibosEmpresaAsync(id, GetCompanyIdFromToken());
 
             return File(
                 pdf,
@@ -40,10 +49,10 @@ namespace PlataformaAutogestion.Api.Controllers
         }
 
         [Authorize(Roles = "Admin")]
-        [HttpGet("banco/{id}")]
+        [HttpGet("banco/{id:int}")]
         public async Task<IActionResult> GenerarLoteBanco(int id)
         {
-            var txt = await _reporteService.GenerarTxtBancoAsync(id);
+            var txt = await _reporteService.GenerarTxtBancoEmpresaAsync(id, GetCompanyIdFromToken());
 
             return File(
                 txt,

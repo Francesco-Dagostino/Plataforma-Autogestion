@@ -19,16 +19,25 @@ namespace PlataformaAutogestion.Infrastructure.Data
         {
             return await _context.Details
                 .Include(d => d.Liquidation)
+                .Include(d => d.Lineas)
                 .Where(d => d.IdUser == userId)
                 .Where(d => d.Liquidation.IsClosed)
                 .OrderByDescending(d => d.Liquidation.LiquidationDate)
                 .ToListAsync();
         }
 
+        public async Task<DetailLiquidation?> GetByIdWithLiquidationAsync(int id)
+        {
+            return await _context.Details
+                .Include(d => d.Liquidation)
+                .FirstOrDefaultAsync(d => d.Id == id);
+        }
+
         public async Task<List<DetailLiquidation>> GetByLiquidationAsync(int idLiquidation, int idCompany)
         {
             return await _context.Details
                 .Include(d => d.Liquidation)
+                .Include(d => d.Lineas)
                 .Where(d => d.IdLiquidation == idLiquidation && d.IdCompany == idCompany)
                 .ToListAsync();
         }

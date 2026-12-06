@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
 using PlataformaAutogestion.Domain.Entities;
+using static PlataformaAutogestion.Domain.Enums.QuestionState;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,6 +37,10 @@ namespace PlataformaAutogestion.Infrastructure.Data
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<RateHistory> RateHistories { get; set; }
+        public DbSet<Cargo> Cargos { get; set; }
+        public DbSet<ConceptoLiquidacion> Conceptos { get; set; }
+        public DbSet<ReciboLinea> ReciboLineas { get; set; }
+        public DbSet<Licencia> Licencias { get; set; }
 
         // Método para extraer el IdCompany del token JWT.
         private int? GetCurrentCompanyId()
@@ -69,6 +74,15 @@ namespace PlataformaAutogestion.Infrastructure.Data
             // Filtra el historial de valores hora por la empresa del usuario logueado.
             modelBuilder.Entity<RateHistory>().HasQueryFilter(r => r.IdCompany == GetCurrentCompanyId());
 
+            // Filtra los cargos por la empresa del usuario logueado.
+            modelBuilder.Entity<Cargo>().HasQueryFilter(c => c.IdCompany == GetCurrentCompanyId());
+
+            // Filtra los conceptos de liquidación por la empresa del usuario logueado.
+            modelBuilder.Entity<ConceptoLiquidacion>().HasQueryFilter(c => c.IdCompany == GetCurrentCompanyId());
+
+            // Filtra las licencias por la empresa del usuario logueado.
+            modelBuilder.Entity<Licencia>().HasQueryFilter(l => l.IdCompany == GetCurrentCompanyId());
+
             //// Configuración de las entidades.
             modelBuilder.Entity<Company>(entity =>
             {
@@ -80,7 +94,76 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.Property(c => c.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(c => c.HistoryAccessEnabled).IsRequired().HasDefaultValue(false);
                 entity.Property(c => c.ParameterSystem).IsRequired();
+                entity.Property(c => c.HorasOrdinariasDia).IsRequired().HasDefaultValue(8m);
+                entity.Property(c => c.Domicilio).HasMaxLength(200);
+                entity.Property(c => c.ActividadPrincipal).HasMaxLength(150);
+                entity.Property(c => c.ConvenioColectivo).HasMaxLength(150);
+                entity.Property(c => c.TipoEmpleador).HasMaxLength(100);
+                entity.Property(c => c.LugarDePago).HasMaxLength(200);
                 entity.Property(c => c.DailyHoursLimit).IsRequired().HasDefaultValue(12m);
+            });
+
+            modelBuilder.Entity<Cargo>(entity =>
+            {
+                entity.ToTable("Cargos");
+                entity.HasKey(c => c.Id);
+                entity.Property(c => c.Nombre).IsRequired().HasMaxLength(100);
+                entity.Property(c => c.Categoria).HasMaxLength(100);
+                entity.Property(c => c.ValorHora).IsRequired();
+                entity.Property(c => c.IsActive).IsRequired().HasDefaultValue(true);
+
+                entity.HasIndex(c => c.IdCompany);
+
+                entity.HasOne(c => c.Company)
+                    .WithMany(co => co.cargos)
+                    .HasForeignKey(c => c.IdCompany);
+            });
+
+            modelBuilder.Entity<ConceptoLiquidacion>(entity =>
+            {
+                entity.ToTable("Conceptos");
+                entity.HasKey(c => c.Id);
+                entity.Property(c => c.Descripcion).IsRequired().HasMaxLength(150);
+                entity.Property(c => c.IsActive).IsRequired().HasDefaultValue(true);
+
+                // El código no se repite dentro de la empresa.
+                entity.HasIndex(c => new { c.IdCompany, c.Codigo }).IsUnique();
+
+                entity.HasOne(c => c.Company)
+                    .WithMany()
+                    .HasForeignKey(c => c.IdCompany);
+            });
+
+            modelBuilder.Entity<Licencia>(entity =>
+            {
+                entity.ToTable("Licencias");
+                entity.HasKey(l => l.Id);
+                entity.Property(l => l.Motivo).HasMaxLength(250);
+                entity.Property(l => l.MotivoRechazo).HasMaxLength(250);
+
+                entity.HasIndex(l => new { l.IdCompany, l.Estado });
+                entity.HasIndex(l => new { l.IdUser, l.Desde });
+
+                entity.HasOne(l => l.Company)
+                    .WithMany()
+                    .HasForeignKey(l => l.IdCompany);
+
+                entity.HasOne(l => l.Usuario)
+                    .WithMany()
+                    .HasForeignKey(l => l.IdUser);
+            });
+
+            modelBuilder.Entity<ReciboLinea>(entity =>
+            {
+                entity.ToTable("ReciboLineas");
+                entity.HasKey(l => l.Id);
+                entity.Property(l => l.Descripcion).IsRequired().HasMaxLength(150);
+
+                entity.HasIndex(l => l.IdDetailLiquidation);
+
+                entity.HasOne<DetailLiquidation>()
+                    .WithMany(d => d.Lineas)
+                    .HasForeignKey(l => l.IdDetailLiquidation);
             });
 
             modelBuilder.Entity<RateHistory>(entity =>
@@ -96,6 +179,11 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.HasOne(r => r.Company)
                     .WithMany()
                     .HasForeignKey(r => r.IdCompany);
+
+                entity.HasOne(r => r.Cargo)
+                    .WithMany()
+                    .HasForeignKey(r => r.IdCargo)
+                    .IsRequired(false);
             });
 
             modelBuilder.Entity<Notification>(entity =>
@@ -125,8 +213,19 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.Property(u => u.Password).IsRequired().HasMaxLength(255);
                 entity.Property(u => u.CreationDate).IsRequired();
                 entity.Property(u => u.role).IsRequired();
+                entity.Property(u => u.Legajo).HasMaxLength(30);
+                entity.Property(u => u.ObraSocial).HasMaxLength(100);
+                entity.Property(u => u.Modalidad).IsRequired().HasDefaultValue(Modalidades.Jornalizado);
+
+                // Un CUIL no se repite dentro de la misma empresa (los nulos no cuentan).
+                entity.HasIndex(u => new { u.IdCompany, u.Cuil }).IsUnique();
 
                 // Relaciónes
+                entity.HasOne(u => u.Cargo)
+                    .WithMany(c => c.users)
+                    .HasForeignKey(u => u.IdCargo)
+                    .IsRequired(false);
+
                 entity.HasOne(u => u.Company)
                     .WithMany(c => c.users)
                     .HasForeignKey(u => u.IdCompany)
@@ -144,6 +243,8 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.Property(w => w.DateApproval).IsRequired(false);
                 entity.Property(w => w.MotivoRechazo).HasMaxLength(250);
                 entity.Property(w => w.Estado).IsRequired();
+                entity.Property(w => w.ValorHoraAplicado).IsRequired().HasDefaultValue(0m);
+                entity.Property(w => w.EsFeriado).IsRequired().HasDefaultValue(false);
 
                 // Relaciónes
                 entity.HasOne(w => w.Company)
@@ -162,6 +263,7 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.HasKey(l => l.Id);
                 entity.Property(l => l.LiquidationDate).IsRequired();
                 entity.Property(l => l.Total).IsRequired();
+                entity.Property(l => l.Tipo).IsRequired().HasDefaultValue(PlataformaAutogestion.Domain.Enums.TipoLiquidacion.Mensual);
 
                 // Relaciónes
                 entity.HasOne(l => l.Company)
@@ -175,6 +277,7 @@ namespace PlataformaAutogestion.Infrastructure.Data
                 entity.HasKey(dl => dl.Id);
                 entity.Property(dl => dl.TotalHours).IsRequired();
                 entity.Property(dl => dl.Amount).IsRequired();
+                entity.Property(dl => dl.Periodo).HasMaxLength(7);
 
                 // Relaciónes
                 entity.HasOne(dl => dl.Liquidation)

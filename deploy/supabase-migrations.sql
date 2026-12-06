@@ -1,4 +1,4 @@
--- Generado con EF Core desde las 8 migraciones del proyecto. Sin credenciales ni datos de usuarios.
+-- Generado con EF Core desde las migraciones del proyecto (incluye hasta la 20261206052036_AddSacTipoLiquidacion). Sin credenciales ni datos de usuarios.
 -- Ejecutar en el SQL Editor de Supabase con el rol postgres. Acceso de la aplicacion mediante la API .NET.
 SET search_path TO public;
 
@@ -394,6 +394,618 @@ END $EF$;
 COMMIT;
 
 
+-- Migraciones 20261102230000 en adelante (IsActive de empresa, acceso al historial, datos legales, cargos y valor hora congelado).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102230000_AddCompanyIsActive') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "IsActive" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102230000_AddCompanyIsActive') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261102230000_AddCompanyIsActive', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261103183000_AddCompanyHistoryAccess') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "HistoryAccessEnabled" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261103183000_AddCompanyHistoryAccess') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261103183000_AddCompanyHistoryAccess', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    DROP INDEX IF EXISTS "IX_Users_IdCompany";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Workdays" ADD COLUMN IF NOT EXISTS "EsFeriado" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Workdays" ADD COLUMN IF NOT EXISTS "ValorHoraAplicado" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "Cuil" bigint;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "FechaIngreso" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "IdCargo" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "Legajo" character varying(30);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "Modalidad" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "ObraSocial" character varying(100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "RateHistories" ADD COLUMN IF NOT EXISTS "IdCargo" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "ActividadPrincipal" character varying(150);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "ConvenioColectivo" character varying(150);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "Domicilio" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "LugarDePago" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "TipoEmpleador" character varying(100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    CREATE TABLE "Cargos" (
+        "Id" integer GENERATED BY DEFAULT AS IDENTITY,
+        "IdCompany" integer NOT NULL,
+        "Nombre" character varying(100) NOT NULL,
+        "Categoria" character varying(100),
+        "ValorHora" numeric NOT NULL,
+        "ValorHoraFeriado" numeric,
+        "IsActive" boolean NOT NULL DEFAULT TRUE,
+        CONSTRAINT "PK_Cargos" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Cargos_Companys_IdCompany" FOREIGN KEY ("IdCompany") REFERENCES "Companys" ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    CREATE INDEX "IX_Users_IdCargo" ON "Users" ("IdCargo");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    CREATE UNIQUE INDEX "IX_Users_IdCompany_Cuil" ON "Users" ("IdCompany", "Cuil");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    CREATE INDEX "IX_RateHistories_IdCargo" ON "RateHistories" ("IdCargo");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    CREATE INDEX "IX_Cargos_IdCompany" ON "Cargos" ("IdCompany");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "RateHistories" ADD CONSTRAINT "FK_RateHistories_Cargos_IdCargo" FOREIGN KEY ("IdCargo") REFERENCES "Cargos" ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    ALTER TABLE "Users" ADD CONSTRAINT "FK_Users_Cargos_IdCargo" FOREIGN KEY ("IdCargo") REFERENCES "Cargos" ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    INSERT INTO "Cargos" ("IdCompany", "Nombre", "Categoria", "ValorHora", "ValorHoraFeriado", "IsActive")
+                    SELECT c."Id", 'General', NULL, c."ParameterSystem", c."HolidayHourlyRate", true
+                    FROM "Companys" c
+                    WHERE c."ParameterSystem" > 0
+                      AND NOT EXISTS (SELECT 1 FROM "Cargos" g WHERE g."IdCompany" = c."Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    UPDATE "Users" u SET "IdCargo" = g."Id"
+                    FROM "Cargos" g
+                    WHERE g."IdCompany" = u."IdCompany" AND g."Nombre" = 'General'
+                      AND u.role = 0 AND u."IdCargo" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    UPDATE "RateHistories" r SET "IdCargo" = g."Id"
+                    FROM "Cargos" g
+                    WHERE g."IdCompany" = r."IdCompany" AND g."Nombre" = 'General' AND r."IdCargo" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    UPDATE "Workdays" w
+                SET "EsFeriado" = d.es,
+                    "ValorHoraAplicado" = COALESCE(
+                        CASE WHEN d.es THEN
+                            COALESCE(
+                                (SELECT r."Value" FROM "RateHistories" r
+                                  WHERE r."IdCompany" = w."IdCompany" AND r."RateType" = 'Feriado' AND r."Value" IS NOT NULL AND r."ChangedAt" <= w."DateEntry"
+                                  ORDER BY r."ChangedAt" DESC, r."Id" DESC LIMIT 1),
+                                (SELECT COALESCE(r."PreviousValue", r."Value") FROM "RateHistories" r
+                                  WHERE r."IdCompany" = w."IdCompany" AND r."RateType" = 'Feriado' AND COALESCE(r."PreviousValue", r."Value") IS NOT NULL
+                                  ORDER BY r."ChangedAt" ASC, r."Id" ASC LIMIT 1),
+                                COALESCE(c."HolidayHourlyRate", c."ParameterSystem" * 2))
+                        ELSE
+                            COALESCE(
+                                (SELECT r."Value" FROM "RateHistories" r
+                                  WHERE r."IdCompany" = w."IdCompany" AND r."RateType" = 'Normal' AND r."Value" IS NOT NULL AND r."ChangedAt" <= w."DateEntry"
+                                  ORDER BY r."ChangedAt" DESC, r."Id" DESC LIMIT 1),
+                                (SELECT COALESCE(r."PreviousValue", r."Value") FROM "RateHistories" r
+                                  WHERE r."IdCompany" = w."IdCompany" AND r."RateType" = 'Normal' AND COALESCE(r."PreviousValue", r."Value") IS NOT NULL
+                                  ORDER BY r."ChangedAt" ASC, r."Id" ASC LIMIT 1),
+                                c."ParameterSystem")
+                        END, 0)
+                FROM "Companys" c,
+                     (SELECT x."Id" AS id, (EXTRACT(DOW FROM x."DateEntry" AT TIME ZONE 'UTC') IN (0, 6) OR (x."DateEntry" AT TIME ZONE 'UTC')::date IN (DATE '2025-01-01', DATE '2025-03-03', DATE '2025-03-04', DATE '2025-03-24', DATE '2025-04-02', DATE '2025-04-18', DATE '2025-05-01', DATE '2025-05-25', DATE '2025-06-16', DATE '2025-06-20', DATE '2025-07-09', DATE '2025-08-17', DATE '2025-10-12', DATE '2025-11-24', DATE '2025-12-08', DATE '2025-12-25', DATE '2026-01-01', DATE '2026-02-16', DATE '2026-02-17', DATE '2026-03-24', DATE '2026-04-02', DATE '2026-04-03', DATE '2026-05-01', DATE '2026-05-25', DATE '2026-06-15', DATE '2026-06-20', DATE '2026-07-09', DATE '2026-08-17', DATE '2026-10-12', DATE '2026-11-09', DATE '2026-11-23', DATE '2026-12-08', DATE '2026-12-25')) AS es FROM "Workdays" x) d
+                WHERE d.id = w."Id" AND c."Id" = w."IdCompany" AND w."ValorHoraAplicado" = 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205034312_AddLegalDataCargosAndFrozenRate') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261205034312_AddLegalDataCargosAndFrozenRate', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+-- Fase 3: conceptos de liquidacion y recibo (20261205055639_AddConceptosAndRecibo).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "Bruto" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "ConformidadEmpleado" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "FechaPago" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "Neto" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "Periodo" character varying(7);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "TotalContribuciones" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "TotalDescuentos" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Details" ADD COLUMN IF NOT EXISTS "TotalNoRemunerativo" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    ALTER TABLE "Companys" ADD COLUMN IF NOT EXISTS "HorasOrdinariasDia" numeric NOT NULL DEFAULT 8.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    CREATE TABLE IF NOT EXISTS "Conceptos" (
+        "Id" integer GENERATED BY DEFAULT AS IDENTITY,
+        "IdCompany" integer NOT NULL,
+        "Codigo" integer NOT NULL,
+        "Descripcion" character varying(150) NOT NULL,
+        "Tipo" integer NOT NULL,
+        "Porcentaje" numeric,
+        "MontoFijo" numeric,
+        "BaseCalculo" integer NOT NULL,
+        "BaseMinima" numeric,
+        "BaseMaxima" numeric,
+        "IsActive" boolean NOT NULL DEFAULT TRUE,
+        CONSTRAINT "PK_Conceptos" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Conceptos_Companys_IdCompany" FOREIGN KEY ("IdCompany") REFERENCES "Companys" ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    CREATE TABLE IF NOT EXISTS "ReciboLineas" (
+        "Id" integer GENERATED BY DEFAULT AS IDENTITY,
+        "IdDetailLiquidation" integer NOT NULL,
+        "Orden" integer NOT NULL,
+        "Codigo" integer NOT NULL,
+        "Descripcion" character varying(150) NOT NULL,
+        "Tipo" integer NOT NULL,
+        "Cantidad" numeric,
+        "Base" numeric,
+        "Porcentaje" numeric,
+        "Importe" numeric NOT NULL,
+        CONSTRAINT "PK_ReciboLineas" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ReciboLineas_Details_IdDetailLiquidation" FOREIGN KEY ("IdDetailLiquidation") REFERENCES "Details" ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    CREATE UNIQUE INDEX IF NOT EXISTS "IX_Conceptos_IdCompany_Codigo" ON "Conceptos" ("IdCompany", "Codigo");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    CREATE INDEX IF NOT EXISTS "IX_ReciboLineas_IdDetailLiquidation" ON "ReciboLineas" ("IdDetailLiquidation");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    INSERT INTO "Conceptos" ("IdCompany", "Codigo", "Descripcion", "Tipo", "BaseCalculo", "Porcentaje", "IsActive")
+                    SELECT c."Id", v.cod, v.d, v.t, v.b, v.p, v.a
+                    FROM "Companys" c
+                    CROSS JOIN (VALUES
+                      (100, 'Horas normales', 0, 0, NULL::numeric, true),
+                      (110, 'Horas feriado / fin de semana', 0, 0, NULL::numeric, true),
+                      (120, 'Horas extra 50%', 0, 0, 50::numeric, true),
+                      (121, 'Horas extra 100%', 0, 0, NULL::numeric, true),
+                      (130, 'Antigüedad', 0, 1, 1::numeric, true),
+                      (200, 'Jubilación (SIPA, Ley 24.241)', 2, 2, 11::numeric, true),
+                      (210, 'Ley 19.032 (PAMI)', 2, 2, 3::numeric, true),
+                      (220, 'Obra social (Ley 23.660)', 2, 2, 3::numeric, true),
+                      (230, 'Cuota sindical', 2, 2, NULL::numeric, false),
+                      (300, 'Contribución SIPA', 3, 2, NULL::numeric, false),
+                      (301, 'Contribución PAMI', 3, 2, NULL::numeric, false),
+                      (302, 'Contribución Fondo Nacional de Empleo', 3, 2, NULL::numeric, false),
+                      (303, 'Contribución Asignaciones Familiares', 3, 2, NULL::numeric, false),
+                      (304, 'Contribución Obra social', 3, 2, 6::numeric, true),
+                      (305, 'ART (Riesgos del trabajo)', 3, 2, NULL::numeric, false)
+                    ) AS v(cod, d, t, b, p, a)
+                    WHERE NOT EXISTS (SELECT 1 FROM "Conceptos" x WHERE x."IdCompany" = c."Id" AND x."Codigo" = v.cod);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    UPDATE "Details" d SET "Bruto" = d."Amount", "Neto" = d."Amount",
+                        "Periodo" = to_char(l."LiquidationDate" AT TIME ZONE 'UTC', 'YYYY-MM')
+                    FROM "Liquidations" l
+                    WHERE l."Id" = d."IdLiquidation" AND d."Periodo" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261205055639_AddConceptosAndRecibo') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261205055639_AddConceptosAndRecibo', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+-- Fase 4: ultimo deposito de aportes en el recibo (20261206043714_AddUltimoDepositoAportes).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206043714_AddUltimoDepositoAportes') THEN
+    ALTER TABLE "Liquidations" ADD COLUMN IF NOT EXISTS "BancoUltimoDeposito" character varying(100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206043714_AddUltimoDepositoAportes') THEN
+    ALTER TABLE "Liquidations" ADD COLUMN IF NOT EXISTS "FechaUltimoDeposito" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206043714_AddUltimoDepositoAportes') THEN
+    ALTER TABLE "Liquidations" ADD COLUMN IF NOT EXISTS "PeriodoUltimoDeposito" character varying(7);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206043714_AddUltimoDepositoAportes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261206043714_AddUltimoDepositoAportes', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+-- Fase 5: licencias y vacaciones (20261206045631_AddLicencias).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206045631_AddLicencias') THEN
+    CREATE TABLE IF NOT EXISTS "Licencias" (
+        "Id" integer GENERATED BY DEFAULT AS IDENTITY,
+        "IdCompany" integer NOT NULL,
+        "IdUser" integer NOT NULL,
+        "Tipo" integer NOT NULL,
+        "Desde" timestamp with time zone NOT NULL,
+        "Hasta" timestamp with time zone NOT NULL,
+        "Dias" integer NOT NULL,
+        "Estado" integer NOT NULL,
+        "Motivo" character varying(250),
+        "MotivoRechazo" character varying(250),
+        "FechaSolicitud" timestamp with time zone NOT NULL,
+        "FechaResolucion" timestamp with time zone,
+        CONSTRAINT "PK_Licencias" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Licencias_Companys_IdCompany" FOREIGN KEY ("IdCompany") REFERENCES "Companys" ("Id"),
+        CONSTRAINT "FK_Licencias_Users_IdUser" FOREIGN KEY ("IdUser") REFERENCES "Users" ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206045631_AddLicencias') THEN
+    CREATE INDEX IF NOT EXISTS "IX_Licencias_IdCompany_Estado" ON "Licencias" ("IdCompany", "Estado");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206045631_AddLicencias') THEN
+    CREATE INDEX IF NOT EXISTS "IX_Licencias_IdUser_Desde" ON "Licencias" ("IdUser", "Desde");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206045631_AddLicencias') THEN
+    UPDATE "Conceptos" x SET "Codigo" = x."Codigo" + 9000
+                    WHERE x."Codigo" IN (140,150,160) AND NOT (x."Tipo" = 0 AND x."BaseCalculo" = 0 AND x."MontoFijo" IS NULL)
+                      AND NOT EXISTS (SELECT 1 FROM "Conceptos" y WHERE y."IdCompany" = x."IdCompany" AND y."Codigo" = x."Codigo" + 9000);
+    INSERT INTO "Conceptos" ("IdCompany", "Codigo", "Descripcion", "Tipo", "BaseCalculo", "Porcentaje", "IsActive")
+                    SELECT c."Id", v.cod, v.d, 0, 0, NULL, true
+                    FROM "Companys" c
+                    CROSS JOIN (VALUES
+                      (140, 'Vacaciones'),
+                      (150, 'Licencia por enfermedad'),
+                      (160, 'Licencia por estudio')
+                    ) AS v(cod, d)
+                    WHERE NOT EXISTS (SELECT 1 FROM "Conceptos" x WHERE x."IdCompany" = c."Id" AND x."Codigo" = v.cod);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206045631_AddLicencias') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261206045631_AddLicencias', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+-- Fase 5: valor diario de la licencia congelado al aprobar (20261206051112_FreezeValorDiarioLicencia).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206051112_FreezeValorDiarioLicencia') THEN
+    ALTER TABLE "Licencias" ADD COLUMN IF NOT EXISTS "ValorDiarioAplicado" numeric NOT NULL DEFAULT 0.0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206051112_FreezeValorDiarioLicencia') THEN
+    UPDATE "Licencias" l SET "ValorDiarioAplicado" = round(co."HorasOrdinariasDia" * cg."ValorHora", 2)
+                    FROM "Users" u JOIN "Cargos" cg ON cg."Id" = u."IdCargo" JOIN "Companys" co ON co."Id" = u."IdCompany"
+                    WHERE l."IdUser" = u."Id" AND l."Estado" = 1 AND l."Tipo" <> 3 AND l."ValorDiarioAplicado" = 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206051112_FreezeValorDiarioLicencia') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261206051112_FreezeValorDiarioLicencia', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+-- Fase 6: aguinaldo (SAC), tipo de liquidacion y concepto 180 (20261206052036_AddSacTipoLiquidacion).
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206052036_AddSacTipoLiquidacion') THEN
+    ALTER TABLE "Liquidations" ADD COLUMN IF NOT EXISTS "Tipo" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206052036_AddSacTipoLiquidacion') THEN
+    UPDATE "Conceptos" x SET "Codigo" = x."Codigo" + 9000
+                    WHERE x."Codigo" = 180 AND NOT (x."Tipo" = 0 AND x."BaseCalculo" = 0 AND x."MontoFijo" IS NULL)
+                      AND NOT EXISTS (SELECT 1 FROM "Conceptos" y WHERE y."IdCompany" = x."IdCompany" AND y."Codigo" = x."Codigo" + 9000);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206052036_AddSacTipoLiquidacion') THEN
+    INSERT INTO "Conceptos" ("IdCompany", "Codigo", "Descripcion", "Tipo", "BaseCalculo", "Porcentaje", "IsActive")
+                    SELECT c."Id", 180, 'SAC (Ley 23.041)', 0, 0, NULL, true
+                    FROM "Companys" c
+                    WHERE NOT EXISTS (SELECT 1 FROM "Conceptos" x WHERE x."IdCompany" = c."Id" AND x."Codigo" = 180);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206052036_AddSacTipoLiquidacion') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261206052036_AddSacTipoLiquidacion', '10.0.9');
+    END IF;
+END $EF$;
+COMMIT;
+
+
 -- Proteccion de las tablas contra acceso directo desde la Data API de Supabase.
 -- El backend se conecta por PostgreSQL con un rol servidor; no usa Supabase Auth.
 BEGIN;
@@ -405,6 +1017,10 @@ ALTER TABLE public."Details" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."PasswordResetTokens" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."Notifications" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."RateHistories" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."Cargos" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."Conceptos" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."ReciboLineas" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."Licencias" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."__EFMigrationsHistory" ENABLE ROW LEVEL SECURITY;
 COMMIT;
 

@@ -13,6 +13,12 @@ namespace PlataformaAutogestion.Domain.Enums
             SuperAdmin
         }
 
+        // Forma de liquidar el sueldo. Hoy solo por hora; si hace falta se agrega Mensualizado.
+        public enum Modalidades
+        {
+            Jornalizado
+        }
+
         public enum StatusDay
         {
             Aprobada,

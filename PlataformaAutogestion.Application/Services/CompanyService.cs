@@ -1,4 +1,4 @@
-﻿using PlataformaAutogestion.Application.Interfaces;
+using PlataformaAutogestion.Application.Interfaces;
 using PlataformaAutogestion.Application.Models;
 using PlataformaAutogestion.Application.Models.Requests;
 using PlataformaAutogestion.Domain.Entities;
@@ -13,16 +13,16 @@ namespace PlataformaAutogestion.Application.Services
     public class CompanyService : ICompanyService
     {
         private const int MaxHistoryItems = 50;
-        public const string RateTypeNormal = "Normal";
-        public const string RateTypeHoliday = "Feriado";
 
         private readonly ICompanyRepository _repository;
         private readonly IRateHistoryRepository _rateHistoryRepository;
+        private readonly IConceptoLiquidacionRepository _conceptoRepository;
 
-        public CompanyService(ICompanyRepository repository, IRateHistoryRepository rateHistoryRepository)
+        public CompanyService(ICompanyRepository repository, IRateHistoryRepository rateHistoryRepository, IConceptoLiquidacionRepository conceptoRepository)
         {
             _repository = repository;
             _rateHistoryRepository = rateHistoryRepository;
+            _conceptoRepository = conceptoRepository;
         }
 
         public async Task<CompanyDTO> CreateAsync(CompanyCreateRequest dto)
@@ -36,6 +36,11 @@ namespace PlataformaAutogestion.Application.Services
             };
 
             await _repository.AddAsync(company);
+
+            // Cada empresa nueva arranca con los conceptos de liquidación precargados (editables por su admin).
+            foreach (var concepto in ConceptoDefaults.For(company.Id))
+                await _conceptoRepository.AddAsync(concepto);
+
             return CompanyDTO.FromEntity(company);
         }
 
@@ -95,47 +100,27 @@ namespace PlataformaAutogestion.Application.Services
 
             company.Name = dto.Name;
             company.Cuit = dto.Cuit;
+            company.Domicilio = Clean(dto.Domicilio);
+            company.ActividadPrincipal = Clean(dto.ActividadPrincipal);
+            company.ConvenioColectivo = Clean(dto.ConvenioColectivo);
+            company.TipoEmpleador = Clean(dto.TipoEmpleador);
+            company.LugarDePago = Clean(dto.LugarDePago);
+            if (dto.HorasOrdinariasDia.HasValue)
+            {
+                if (dto.HorasOrdinariasDia.Value < 1 || dto.HorasOrdinariasDia.Value > 24)
+                    throw new OperationNotAllowedException("Las horas ordinarias por día deben estar entre 1 y 24.");
+                if (dto.HorasOrdinariasDia.Value > company.DailyHoursLimit)
+                    throw new OperationNotAllowedException("Las horas ordinarias por día no pueden superar el tope diario de carga de la empresa.");
+                // Solo se controla el valor de entrada: el máximo de 30 h extra/mes y 200/año (Decreto 484/00), el tope semanal
+                // de 48 h y la regla del sábado después de las 13 h NO se validan (ver LiquidationEngine y el plan).
+                company.HorasOrdinariasDia = dto.HorasOrdinariasDia.Value;
+            }
 
             await _repository.UpdateAsync(company);
         }
 
-        public async Task UpdateHourlyRateAsync(int id, CompanyHourlyRateRequest dto, int? userId, string? userName)
-        {
-            var company = await _repository.GetByIdAsync(id)
-                ?? throw new EntityNotFoundException("Company", id);
-
-            var previous = company.ParameterSystem;
-            var previousHoliday = HolidayPayRule.HolidayRate(company);
-            company.ParameterSystem = dto.ParameterSystem;
-
-            await _repository.UpdateAsync(company);
-
-            if (previous != dto.ParameterSystem)
-                await RecordRateChangeAsync(id, RateTypeNormal, dto.ParameterSystem, previous, userId, userName);
-
-            // Si los feriados se pagan el doble, su monto real también cambió aunque nadie lo haya tocado.
-            var newHoliday = HolidayPayRule.HolidayRate(company);
-            if (previousHoliday != newHoliday)
-                await RecordRateChangeAsync(id, RateTypeHoliday, newHoliday, previousHoliday, userId, userName);
-        }
-
-        public async Task UpdateHolidayRateAsync(int id, CompanyHolidayRateRequest dto, int? userId, string? userName)
-        {
-            var company = await _repository.GetByIdAsync(id)
-                ?? throw new EntityNotFoundException("Company", id);
-
-            var previous = HolidayPayRule.HolidayRate(company);
-
-            // null vuelve al criterio por defecto: el doble del valor hora.
-            company.HolidayHourlyRate = dto.HolidayHourlyRate;
-
-            await _repository.UpdateAsync(company);
-
-            // Se registra el monto que realmente se paga, no la forma de calcularlo.
-            var current = HolidayPayRule.HolidayRate(company);
-            if (previous != current)
-                await RecordRateChangeAsync(id, RateTypeHoliday, current, previous, userId, userName);
-        }
+        private static string? Clean(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         public async Task<List<RateHistoryDTO>> GetRateHistoryAsync(int companyId)
         {
@@ -143,25 +128,13 @@ namespace PlataformaAutogestion.Application.Services
             return items.Select(RateHistoryDTO.FromEntity).ToList();
         }
 
-        // Solo se registra cuando el valor realmente cambia.
-        private Task RecordRateChangeAsync(int companyId, string rateType, decimal? value, decimal? previous, int? userId, string? userName)
-        {
-            return _rateHistoryRepository.AddAsync(new RateHistory
-            {
-                IdCompany = companyId,
-                RateType = rateType,
-                Value = value,
-                PreviousValue = previous,
-                ChangedAt = DateTime.UtcNow,
-                IdUser = userId,
-                UserName = userName
-            });
-        }
-
         public async Task UpdateDailyLimitAsync(int id, CompanyDailyLimitRequest dto)
         {
             var company = await _repository.GetByIdAsync(id)
                 ?? throw new EntityNotFoundException("Company", id);
+
+            if (dto.DailyHoursLimit < company.HorasOrdinariasDia)
+                throw new OperationNotAllowedException("El tope diario no puede ser menor que las horas ordinarias por día.");
 
             company.DailyHoursLimit = dto.DailyHoursLimit;
 
@@ -177,6 +150,8 @@ namespace PlataformaAutogestion.Application.Services
             if (await _repository.HasRelatedDataAsync(id))
                 throw new OperationNotAllowedException("No se puede eliminar una empresa que tiene usuarios o datos asociados.");
 
+            // Una empresa vacía igual tiene sus conceptos precargados: se borran antes para no chocar con la FK.
+            await _conceptoRepository.DeleteAllByCompanyAsync(id);
             await _repository.DeleteAsync(company);
         }
     }

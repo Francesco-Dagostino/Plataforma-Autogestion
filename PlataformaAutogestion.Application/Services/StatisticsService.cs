@@ -11,13 +11,11 @@ namespace PlataformaAutogestion.Application.Services
     {
         private readonly IWorkdayRepository _workdayRepository;
         private readonly ICompanyRepository _companyRepository;
-        private readonly IHolidayService _holidayService;
 
-        public StatisticsService(IWorkdayRepository workdayRepository, ICompanyRepository companyRepository, IHolidayService holidayService)
+        public StatisticsService(IWorkdayRepository workdayRepository, ICompanyRepository companyRepository)
         {
             _workdayRepository = workdayRepository;
             _companyRepository = companyRepository;
-            _holidayService = holidayService;
         }
 
         public async Task<StatisticsResponse> GetMonthlyAsync(int companyId, int month, int year)
@@ -27,15 +25,13 @@ namespace PlataformaAutogestion.Application.Services
             if (year < 2000 || year > 2100)
                 throw new OperationNotAllowedException("El año no es válido.");
 
-            var company = await _companyRepository.GetByIdAsync(companyId)
+            _ = await _companyRepository.GetByIdAsync(companyId)
                 ?? throw new EntityNotFoundException("Company", companyId);
 
             // Mismo criterio de mes que la liquidación: por la fecha (UTC) de la jornada.
             var from = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
             var workdays = await _workdayRepository.GetByCompanyAndPeriodAsync(companyId, from, from.AddMonths(1));
 
-            var rate = company.ParameterSystem;
-            var feriados = await HolidayPayRule.LoadHolidaysAsync(_holidayService, workdays.Select(w => w.DateEntry));
 
             var employees = workdays
                 .GroupBy(w => new { w.IdUser, Name = w.Usuario?.Name ?? string.Empty })
@@ -56,8 +52,8 @@ namespace PlataformaAutogestion.Application.Services
                         ApprovedDays = approved.Count,
                         AverageHoursPerDay = approved.Count == 0 ? 0 : Math.Round(approvedHours / approved.Count, 2),
                         ApprovalRate = resolved == 0 ? null : Math.Round(approvedHours / resolved * 100, 1),
-                        // Mismo criterio que la liquidación: en fin de semana o feriado rige el valor hora de feriado.
-                        Cost = Math.Round(approved.Sum(w => w.HoursWorked * HolidayPayRule.HourlyRateFor(w.DateEntry, company, feriados)), 2)
+                        // Mismo criterio que la liquidación: el valor hora congelado en cada jornada.
+                        Cost = Math.Round(approved.Sum(w => w.HoursWorked * w.ValorHoraAplicado), 2)
                     };
                 })
                 .OrderByDescending(e => e.ApprovedHours)
@@ -88,8 +84,6 @@ namespace PlataformaAutogestion.Application.Services
             {
                 Month = month,
                 Year = year,
-                HourlyRate = rate,
-                HolidayHourlyRate = HolidayPayRule.HolidayRate(company),
                 TotalApprovedHours = totalApproved,
                 TotalPendingHours = employees.Sum(e => e.PendingHours),
                 TotalRejectedHours = totalRejected,

@@ -34,15 +34,23 @@ namespace PlataformaAutogestion.Infrastructure.Data
         public async Task<List<User>> GetAllByCompanyAsync(int companyId)
         {
             return await _context.Users
+                .Include(u => u.Cargo)
                 .Where(u => u.IdCompany == companyId)
                 .ToListAsync();
+        }
+
+        public async Task<bool> CuilExistsInCompanyAsync(int companyId, long cuil, int? excludeUserId = null)
+        {
+            return await _context.Users
+                .AnyAsync(u => u.IdCompany == companyId && u.Cuil == cuil && u.Id != excludeUserId);
         }
 
         public async Task<bool> HasRelatedDataAsync(int id)
         {
             // Ignora filtros de tenant: el SuperAdmin no pertenece a ninguna empresa
             return await _context.Workdays.IgnoreQueryFilters().AnyAsync(w => w.IdUser == id)
-                || await _context.Details.IgnoreQueryFilters().AnyAsync(d => d.IdUser == id);
+                || await _context.Details.IgnoreQueryFilters().AnyAsync(d => d.IdUser == id)
+                || await _context.Licencias.IgnoreQueryFilters().AnyAsync(l => l.IdUser == id);
         }
 
         public async Task<User?> GetByIdWithDetailsAsync(int id)

@@ -22,7 +22,9 @@ namespace PlataformaAutogestion.Infrastructure.Data
             return await _context.Users.IgnoreQueryFilters().AnyAsync(u => u.IdCompany == id)
                 || await _context.Workdays.IgnoreQueryFilters().AnyAsync(w => w.IdCompany == id)
                 || await _context.Liquidations.IgnoreQueryFilters().AnyAsync(l => l.IdCompany == id)
-                || await _context.Details.IgnoreQueryFilters().AnyAsync(d => d.IdCompany == id);
+                || await _context.Details.IgnoreQueryFilters().AnyAsync(d => d.IdCompany == id)
+                || await _context.Cargos.IgnoreQueryFilters().AnyAsync(c => c.IdCompany == id)
+                || await _context.RateHistories.IgnoreQueryFilters().AnyAsync(r => r.IdCompany == id);
         }
     }
 }

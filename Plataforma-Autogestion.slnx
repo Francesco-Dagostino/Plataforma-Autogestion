@@ -3,4 +3,5 @@
   <Project Path="PlataformaAutogestion.Application/PlataformaAutogestion.Application.csproj" />
   <Project Path="PlataformaAutogestion.Domain/PlataformaAutogestion.Domain.csproj" />
   <Project Path="PlataformaAutogestion.Infrastructure/PlataformaAutogestion.Infrastructure.csproj" />
+  <Project Path="PlataformaAutogestion.Tests/PlataformaAutogestion.Tests.csproj" />
 </Solution>

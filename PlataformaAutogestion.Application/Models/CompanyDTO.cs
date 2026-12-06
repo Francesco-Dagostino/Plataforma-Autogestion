@@ -1,5 +1,4 @@
-﻿using PlataformaAutogestion.Application.Services;
-using PlataformaAutogestion.Domain.Entities;
+﻿using PlataformaAutogestion.Domain.Entities;
 using System.ComponentModel.DataAnnotations;
 
 namespace PlataformaAutogestion.Application.Models
@@ -23,16 +22,16 @@ namespace PlataformaAutogestion.Application.Models
 
         public bool HistoryAccessEnabled { get; set; }
 
-        [Required]
-        [Range(typeof(decimal), "0.01", "999999999")]
-        public decimal ParameterSystem { get; set; }
-
         public decimal DailyHoursLimit { get; set; }
 
-        // Valor guardado (null si la empresa usa el doble) y valor que realmente se paga en feriados.
-        public decimal? HolidayHourlyRate { get; set; }
+        public decimal HorasOrdinariasDia { get; set; }
 
-        public decimal EffectiveHolidayRate { get; set; }
+        // Datos legales del empleador (recibo de sueldo).
+        public string? Domicilio { get; set; }
+        public string? ActividadPrincipal { get; set; }
+        public string? ConvenioColectivo { get; set; }
+        public string? TipoEmpleador { get; set; }
+        public string? LugarDePago { get; set; }
 
         public static CompanyDTO FromEntity(Company company)
         {
@@ -44,10 +43,13 @@ namespace PlataformaAutogestion.Application.Models
                 DateHigh = company.DateHigh,
                 IsActive = company.IsActive,
                 HistoryAccessEnabled = company.HistoryAccessEnabled,
-                ParameterSystem = company.ParameterSystem,
                 DailyHoursLimit = company.DailyHoursLimit,
-                HolidayHourlyRate = company.HolidayHourlyRate,
-                EffectiveHolidayRate = HolidayPayRule.HolidayRate(company)
+                HorasOrdinariasDia = company.HorasOrdinariasDia,
+                Domicilio = company.Domicilio,
+                ActividadPrincipal = company.ActividadPrincipal,
+                ConvenioColectivo = company.ConvenioColectivo,
+                TipoEmpleador = company.TipoEmpleador,
+                LugarDePago = company.LugarDePago
             };
         }
     }

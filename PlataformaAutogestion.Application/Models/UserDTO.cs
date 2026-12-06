@@ -29,6 +29,15 @@ namespace PlataformaAutogestion.Application.Models
 
         public int? IdCompany { get; set; }
 
+        // Datos laborales (recibo de sueldo).
+        public long? Cuil { get; set; }
+        public DateTime? FechaIngreso { get; set; }
+        public string? Legajo { get; set; }
+        public string? ObraSocial { get; set; }
+        public Modalidades Modalidad { get; set; }
+        public int? IdCargo { get; set; }
+        public string? CargoNombre { get; set; }
+
         public static UserDTO FromEntity(User user) => new UserDTO
         {
             Id = user.Id,
@@ -37,7 +46,14 @@ namespace PlataformaAutogestion.Application.Models
             UserName = user.UserName,
             CreationDate = user.CreationDate,
             Role = user.role,
-            IdCompany = user.IdCompany
+            IdCompany = user.IdCompany,
+            Cuil = user.Cuil,
+            FechaIngreso = user.FechaIngreso,
+            Legajo = user.Legajo,
+            ObraSocial = user.ObraSocial,
+            Modalidad = user.Modalidad,
+            IdCargo = user.IdCargo,
+            CargoNombre = user.Cargo?.Nombre
         };
     }
 }

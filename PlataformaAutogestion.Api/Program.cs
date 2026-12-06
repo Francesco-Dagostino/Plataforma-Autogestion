@@ -17,6 +17,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Registramos el servicio necesario para que el DbContext acceda al HttpContext
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -98,6 +99,9 @@ builder.Services.AddScoped<IDetailLiquidationRepositoy, DetailLiquidationReposit
 builder.Services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IRateHistoryRepository, RateHistoryRepository>();
+builder.Services.AddScoped<ICargoRepository, CargoRepository>();
+builder.Services.AddScoped<IConceptoLiquidacionRepository, ConceptoLiquidacionRepository>();
+builder.Services.AddScoped<ILicenciaRepository, LicenciaRepository>();
 #endregion
 
 #region Services
@@ -127,6 +131,9 @@ builder.Services.AddHttpClient<IHolidayService, HolidayService>(client =>
 builder.Services.AddSingleton<MfaSecretProtector>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
+builder.Services.AddScoped<ICargoService, CargoService>();
+builder.Services.AddScoped<IConceptoService, ConceptoService>();
+builder.Services.AddScoped<ILicenciaService, LicenciaService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IWorkdayService, WorkdayService>();
 builder.Services.AddScoped<ILiquidationService, LiquidationService>();

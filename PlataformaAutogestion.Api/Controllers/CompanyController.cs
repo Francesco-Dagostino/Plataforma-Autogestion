@@ -80,25 +80,7 @@ namespace PlataformaAutogestion.Api.Controllers
             return NoContent();
         }
 
-        [Authorize(Roles = "Admin")]
-        [HttpPut("valor-hora-feriado")]
-        public async Task<IActionResult> UpdateHolidayRate([FromBody] CompanyHolidayRateRequest dto)
-        {
-            var companyId = int.Parse(User.FindFirst("IdCompany")!.Value);
-            await _service.UpdateHolidayRateAsync(companyId, dto, CurrentUserId, User.Identity?.Name);
-            return NoContent();
-        }
-
-        [Authorize(Roles = "Admin")]
-        [HttpPut("valor-hora")]
-        public async Task<IActionResult> UpdateHourlyRate([FromBody] CompanyHourlyRateRequest dto)
-        {
-            var companyId = int.Parse(User.FindFirst("IdCompany")!.Value);
-            await _service.UpdateHourlyRateAsync(companyId, dto, CurrentUserId, User.Identity?.Name);
-            return NoContent();
-        }
-
-        // Cambios de valor hora (normal y de feriado) de la empresa, del más nuevo al más viejo.
+        // Cambios de valor hora (normal y de feriado) de los cargos de la empresa, del más nuevo al más viejo.
         [Authorize(Roles = "Admin")]
         [HttpGet("historial-valores")]
         public async Task<IActionResult> GetRateHistory()
@@ -106,9 +88,6 @@ namespace PlataformaAutogestion.Api.Controllers
             var companyId = int.Parse(User.FindFirst("IdCompany")!.Value);
             return Ok(await _service.GetRateHistoryAsync(companyId));
         }
-
-        private int? CurrentUserId =>
-            int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 
         [Authorize(Roles = "SuperAdmin")]
         [HttpPost]
@@ -204,17 +183,17 @@ namespace PlataformaAutogestion.Api.Controllers
             var liquidations = await _context.Liquidations.IgnoreQueryFilters().AsNoTracking()
                 .Where(l => l.IdCompany == companyId)
                 .OrderByDescending(l => l.LiquidationDate)
-                .Select(l => new { l.Id, l.LiquidationDate, l.ExecutionDate, l.Total, l.IsClosed })
+                .Select(l => new { l.Id, l.LiquidationDate, l.ExecutionDate, l.Total, l.IsClosed, Tipo = l.Tipo.ToString() })
                 .ToListAsync();
             var details = await _context.Details.IgnoreQueryFilters().AsNoTracking()
                 .Where(d => d.IdCompany == companyId)
                 .OrderByDescending(d => d.Liquidation.LiquidationDate)
-                .Select(d => new { d.Id, d.IdLiquidation, Period = d.Liquidation.LiquidationDate, Employee = _context.Users.IgnoreQueryFilters().Where(u => u.Id == d.IdUser).Select(u => u.Name).FirstOrDefault(), d.TotalHours, d.Amount })
+                .Select(d => new { d.Id, d.IdLiquidation, Period = d.Liquidation.LiquidationDate, Employee = _context.Users.IgnoreQueryFilters().Where(u => u.Id == d.IdUser).Select(u => u.Name).FirstOrDefault(), d.TotalHours, d.Amount, Tipo = d.Liquidation.Tipo.ToString() })
                 .ToListAsync();
             var rateHistory = await _context.RateHistories.IgnoreQueryFilters().AsNoTracking()
                 .Where(r => r.IdCompany == companyId)
                 .OrderByDescending(r => r.ChangedAt)
-                .Select(r => new { r.Id, r.RateType, r.Value, r.PreviousValue, r.ChangedAt, r.UserName })
+                .Select(r => new { r.Id, r.RateType, r.Value, r.PreviousValue, r.ChangedAt, r.UserName, CargoNombre = r.Cargo != null ? r.Cargo.Nombre : null })
                 .ToListAsync();
             var notifications = await _context.Notifications.IgnoreQueryFilters().AsNoTracking()
                 .Where(n => n.IdCompany == companyId)

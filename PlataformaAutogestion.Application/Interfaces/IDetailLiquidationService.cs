@@ -9,5 +9,7 @@ namespace PlataformaAutogestion.Application.Interfaces
     {
         Task<List<DetailLiquidationDTO>> GetByUserAsync(int userId);
         Task<List<DetailLiquidationDTO>> GetByLiquidationAsync(int idLiquidation, int idCompany);
+        // Conformidad digital del trabajador: idempotente, devuelve la fecha registrada.
+        Task<DateTime> DarConformidadAsync(int detailId, int userId);
     }
 }
